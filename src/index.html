@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://api.deepseek.com https://en.wiktionary.org https://api.tatoeba.org https://raw.githubusercontent.com; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<!--CHANNEL-->
+<meta name="color-scheme" content="light"><title>粤语怎么说 · 粤语识物</title>
+<link rel="stylesheet" href="./style.css"></head><body><main>
+<header><div class="masthead"><h1>粤语怎么说</h1>
+<details class="settings" id="aiSettings"><summary id="aiSummary">DeepSeek 设置 · 仅查词典</summary><div class="settings-panel">
+<form id="keyForm"><label for="apiKey">DeepSeek API Key</label><div class="inputrow"><input id="apiKey" type="password" autocomplete="off" spellcheck="false" aria-describedby="keyInfo"><button class="submit" type="submit">启用</button></div></form>
+<p id="keyInfo" class="meta">密钥只保存在本页内存中，直接随请求发送到 DeepSeek 官方接口。刷新后需重新填写。DeepSeek 会补充说法、说明用法并估计常用度。</p>
+<button id="disableAi" class="textbutton" type="button" hidden>关闭并清除密钥</button><p id="keyStatus" class="status" role="status"></p></div></details></div>
+<form id="searchForm" role="search"><label for="query">普通话词语</label><div class="inputrow">
+<input id="query" type="search" autocomplete="off" maxlength="80" placeholder="输入物品、动词或短语" enterkeyhint="search"><button class="submit" type="submit" disabled>搜索</button>
+</div></form></header>
+<section class="card home-entry" id="homeEntry" aria-labelledby="homeWord">
+<p class="home-caption">查词示例 · 睡觉</p>
+<div class="wordline"><h2 lang="yue-Hant" id="homeWord">豬豬</h2><span class="region">香港 · 儿语</span></div>
+<div class="reading"><span class="field">粤拼</span><code>zyu4 zyu2</code><button type="button" class="play" id="homePlay" aria-label="播放「豬豬」zyu4 zyu2" aria-pressed="false">播放</button></div>
+<audio id="homeAudio" preload="none" src="./assets/zyu-zyu.wav"></audio>
+<span id="homeAudioStatus" class="audiostatus" role="status"></span>
+<p class="home-meaning">哄小朋友睡觉时，可以亲昵地说「豬豬」。</p>
+<div class="example"><p lang="yue-Hant">夜喇，快啲<mark>豬豬</mark>啦，聽日要早起返學。</p>
+<p class="translation"><span class="home-language">普通话</span>晚了，快点<mark>睡觉</mark>啦，明天要早起上学。</p></div>
+<div class="home-foot"><a id="homeSearch" href="?q=%E7%9D%A1%E8%A7%89">查看「睡觉」的其他说法</a>
+<details class="home-sources"><summary>词卡来源</summary>
+<p>维基词典把这个动词列为香港儿童用语，粤拼原标 <code>zyu1-4 zyu1-2</code>，连读时取变调后的声调。<a href="https://en.wiktionary.org/w/index.php?oldid=95781968#Verb" target="_blank" rel="noopener noreferrer">「豬豬」词条</a> · <a href="https://en.wiktionary.org/w/index.php?oldid=95796169" target="_blank" rel="noopener noreferrer">「睡覺」地区词表</a></p>
+<p>发音用香港真人录制的两个音节拼读。<a href="https://github.com/jyutnet/jyutnet-cantonese-syllables" target="_blank" rel="noopener noreferrer">粵音資料集叢</a> · <a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hans" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
+<p>粤语例句由 DeepSeek 自拟，普通话译文也由 DeepSeek 提供。</p></details></div>
+</section>
+<script src="./home.js" defer></script>
+<section class="results" aria-label="搜索结果"><div class="result-head"><div id="heading" class="heading"></div><div id="searchInfo" hidden><p id="status" class="meta"></p><div id="trace"></div></div></div>
+<p id="progress" class="status" role="status" aria-live="polite"></p><div id="content"></div><div id="folded"></div></section>
+<section id="chat" class="followup" hidden><h2>继续问这个词</h2><div id="dialogue" class="dialogue" role="log" aria-label="与 DeepSeek 的对话" aria-live="polite" aria-relevant="additions"></div><form id="chatForm"><label for="question" class="visually-hidden">结合这次查词结果提问</label><div class="inputrow"><input id="question" maxlength="1000" autocomplete="off" placeholder="追问用法，或输入一句普通话"><button class="submit" id="askButton" type="submit">发送</button></div></form><p role="status" class="status" id="chatStatus"></p></section>
+</main>
+<footer><details id="credits"><summary>数据来源与使用说明</summary>
+<p id="inventory"></p>
+<p>说法按具体义项的匹配程度、日常口语常用度和适用范围综合排序。正式书面常用度另列。词卡的问号里可以查看匹配分和排序依据，匹配分是规则估计。地区标注取自来源记录的使用地点。</p>
+<p>每条粤拼旁列出来源。同一读音合并展示，词头说明里可查看其他义项或尚待核对的读音。地区词表和维基词典的粤拼在搜索时联网查询。<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hans" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></p>
+<p>粤语估读按所选粤拼和声调拼接香港人录制的音节。录音经过留白裁切、音量调整、保调变速和压缩。缺少真人录音的音节优先使用预制合成音，自动注音和实际连读仍需结合语境。录音来源为「粵音資料集叢」，采用 <a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hans" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>。<a href="https://github.com/jyutnet/jyutnet-cantonese-syllables" target="_blank" rel="noopener noreferrer">原始录音与项目说明</a></p>
+<p>英文采用英式参考音。Cori 神经语音以 Cori Samuel 的有声书录音训练，在本机按显示音标合成。英文词库未收录的拼写会用英文字母名作为参考。混写词按原顺序播放粤语和英语。<a href="https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_GB/cori/medium/MODEL_CARD" target="_blank" rel="noopener noreferrer">Piper Cori 模型说明</a> · <a href="https://www.openslr.org/109/" target="_blank" rel="noopener noreferrer">NVIDIA Hi-Fi TTS 训练语料（CC BY 4.0）</a></p>
+<p>自动粤拼使用 ToJyutping，英音使用预制音标和本机运行的 Piper Cori 模型。<a href="./licenses/index.html">第三方材料、修改说明与完整许可</a></p>
+<p>《粤典》释义和原例 © 香港辭書有限公司。版權持有人以《Non-Commercial Open Data License》授權發佈。普通话反查采用 wordshk-tools 发布包的机器辅助索引，词卡会标明仅有该索引支持的对应关系。<a href="https://github.com/AlienKevin/wordshk-tools/tree/1805a211a870adc2e129c506e92041952bf435fd" target="_blank" rel="noopener noreferrer">反查索引版本</a> · <a href="https://words.hk/base/about/" target="_blank" rel="noopener noreferrer">《粤典》鸣谢</a>。整词粤拼词表属公有领域。整词发音优先使用已获授权的香港音节录音。<a href="https://words.hk/faiman/analysis/wordslist/" target="_blank" rel="noopener noreferrer">《粤典》词表</a> · <a href="https://words.hk/base/hoifong/" target="_blank" rel="noopener noreferrer">完整词典条款</a></p>
+<p>真实语料引用 Tatoeba，出处图标保留原作者与译者署名。缺译文时，DeepSeek 补译会单独标注。<a href="https://creativecommons.org/licenses/by/2.0/fr/" target="_blank" rel="noopener noreferrer">CC BY 2.0 FR</a> · <a href="https://github.com/deepseek-ai/awesome-deepseek-integration/blob/main/docs/_logo%20svg/ICON.svg" target="_blank" rel="noopener noreferrer">DeepSeek 官方标志</a></p>
+<p>词义通过两个词网共有的 ILI 编号匹配。粤语词网由 Joanna Ut-Seong Sio 与 Luís Morgado da Costa 编制，主要记录香港粤语。<a href="https://github.com/lmorgadodacosta/CantoneseWN" target="_blank" rel="noopener noreferrer">Cantonese Wordnet</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · <a href="https://bond-lab.github.io/cow/" target="_blank" rel="noopener noreferrer">Chinese Open Wordnet 1.1</a></p>
+<details><summary>词典、词网与繁简转换数据的许可原文</summary><p>英语义项词来自 Princeton WordNet 3.0。繁简查询键从 OpenCC 字表整理。<a href="https://wordnet.princeton.edu/" target="_blank" rel="noopener noreferrer">Princeton WordNet</a> · <a href="https://github.com/BYVoid/OpenCC" target="_blank" rel="noopener noreferrer">OpenCC</a></p><pre id="licenses"></pre></details>
+</details></footer>
+<script src="./data.js" defer></script>
+<script src="./vendor/markdown.js" defer></script>
+<script src="./lookup.js" defer></script>
+</body></html>

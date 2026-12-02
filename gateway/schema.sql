@@ -1,0 +1,4 @@
+CREATE TABLE daily_calls (
+  day TEXT PRIMARY KEY NOT NULL,
+  calls INTEGER NOT NULL
+);

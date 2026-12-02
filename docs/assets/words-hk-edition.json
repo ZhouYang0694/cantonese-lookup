@@ -1,0 +1,9 @@
+{
+  "issuer": "https://words.hk/faiman/request_data/",
+  "source_sha256": "be6dfae85885d9f970166e9df8dc5ee198f09b1e775ba9a1ca168159b550dc9e",
+  "source_rows": 59474,
+  "entries_with_definitions": 53206,
+  "unchanged_parsed_records": 46654,
+  "records_parsed_from_official_text": 6552,
+  "aligned_reverse_index_rows": 20466
+}
