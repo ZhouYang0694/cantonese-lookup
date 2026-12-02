@@ -1,6 +1,8 @@
 """Audit the exact staged blobs or a Git commit. Never display matching values."""
 import argparse
 import gzip
+import hashlib
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -37,6 +39,19 @@ def verify(ref=None):
         if name == "docs/index.html" and b'name="dictionary-channel"' in raw: bad.append((name,"private entry point"))
         if name.startswith("docs/") and (b"__Host-yue-trial=" in raw or b"espeak-ng-data/" in raw):
             bad.append((name,"private gateway or development engine"))
+    manifest = "docs/assets/parts.json"
+    if manifest in names:
+        index = json.loads(git("show", f"{ref or ''}:{manifest}"))
+        for name, entry in index.items():
+            stem = name.removesuffix(".gz")
+            pieces = [f"docs/assets/parts/{stem}/{i:03d}.gz" for i in range(1, entry["count"] + 1)]
+            if any(path not in names for path in pieces):
+                bad.append((name, "missing data part")); continue
+            joined = b"".join(gzip.decompress(git("show", f"{ref or ''}:{path}")) for path in pieces)
+            if len(joined) != entry["bytes"] or hashlib.sha256(joined).hexdigest() != entry["sha256"]:
+                bad.append((name, "reassembled data does not match its checksum"))
+            if any(re.search(pattern, joined) for pattern in PATTERNS):
+                bad.append((name, "reassembled content matches a private pattern"))
     if bad:
         for name, reason in bad: print(f"{name} — {reason}")
         raise SystemExit("Release audit failed. No matched values were printed.")

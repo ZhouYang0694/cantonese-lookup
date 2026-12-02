@@ -10,6 +10,7 @@ import io
 import json
 import re
 from pathlib import Path
+from assets import read_packed, write_packed as store_asset
 
 ASSETS = Path(__file__).resolve().parents[1] / "docs/assets"
 DATA_URL = "https://words.hk/faiman/request_data/"
@@ -94,7 +95,7 @@ def sense_alignment(before, after):
 
 def write_packed(name, value):
     raw=json.dumps(value,ensure_ascii=False,separators=(",",":")).encode()
-    (ASSETS/name).write_bytes(gzip.compress(raw,compresslevel=6,mtime=0))
+    store_asset(ASSETS, name, raw)
 
 def reconcile(official, original, parsed, reverse):
     current, prior = csv_rows(official), csv_rows(original)
@@ -124,7 +125,7 @@ def reconcile(official, original, parsed, reverse):
         new_i=mapping.get(fields[0],{}).get(int(fields[1]))
         if new_i is not None:
             fields[1]=str(new_i); index.append("\t".join(fields))
-    core=json.loads(gzip.decompress((ASSETS/"core.gz").read_bytes()))
+    core=json.loads(read_packed(ASSETS, "core.gz"))
     core["hkCount"]=len(entries);core["hkMandarin"]="\n".join(index)+"\n"
     write_packed("words-hk.gz",entries);write_packed("core.gz",core)
     report={"issuer":DATA_URL,"source_sha256":hashlib.sha256(official.read_bytes()).hexdigest(),

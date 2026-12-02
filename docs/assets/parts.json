@@ -1,0 +1,87 @@
+{
+  "core.gz": {
+    "bytes": 5440408,
+    "count": 5,
+    "sha256": "8dd96779d88539f9fe964d73299235c055f36c440766e7bc6d8c03c88994a6a5"
+  },
+  "cori-0.onnx.gz": {
+    "bytes": 16777216,
+    "count": 32,
+    "sha256": "c1213b88fab8514a1b7f374935563f2cd509311307d671328f9c2a48901c4898"
+  },
+  "cori-1.onnx.gz": {
+    "bytes": 15279579,
+    "count": 32,
+    "sha256": "e0237124dba31901434303f71ebefb88d838378fb02f459a81e882b767ac1306"
+  },
+  "examples.gz": {
+    "bytes": 4190171,
+    "count": 4,
+    "sha256": "831d883e381c6e8c56318dda638b632c8f66ec545b34d3ef63305168a1afe0b4"
+  },
+  "ort-wasm-simd-threaded.wasm.gz": {
+    "bytes": 11246032,
+    "count": 7,
+    "sha256": "207d02be4591c156b0a98f024f3d58005b5b04c92274d759fb390338c63559ea"
+  },
+  "words-hk.gz": {
+    "bytes": 35270073,
+    "count": 27,
+    "sha256": "70abeb02572c720577d73a28bde66ec8f00e48d530b7fb66c039bb9a5fe8d851"
+  },
+  "yue-c.gz": {
+    "bytes": 2305591,
+    "count": 4,
+    "sha256": "707781e8de95a74c04f3af42c0998b12cd448ecd4750ae3722d75f155d460223"
+  },
+  "yue-estimates.gz": {
+    "bytes": 7716627,
+    "count": 8,
+    "sha256": "30398ad10fbb4046a72178452480077cd860f57c32f1c656af0d45e3199b3168"
+  },
+  "yue-g.gz": {
+    "bytes": 3148503,
+    "count": 4,
+    "sha256": "9202ad98e3eb77b6bc75fa5e4af47e046d3d8e5c47fd661e5ba078b9af27e419"
+  },
+  "yue-h.gz": {
+    "bytes": 2447835,
+    "count": 4,
+    "sha256": "e23ea07ace4718a6e2292cdb4526be311f0c6025694c42ac871d343b03ea219e"
+  },
+  "yue-j.gz": {
+    "bytes": 2158855,
+    "count": 4,
+    "sha256": "5660af3e708aec6e2d7ab877e3d89fbb1dabdf86f1d899311609b50510fb0201"
+  },
+  "yue-k.gz": {
+    "bytes": 3522211,
+    "count": 7,
+    "sha256": "a0127dfae2b884eb2849c719046240a77c0afa4dd7a6b608ced4dfea7f094704"
+  },
+  "yue-l.gz": {
+    "bytes": 2206865,
+    "count": 4,
+    "sha256": "8096df2c64e423303aed5d054c3dde643c98baf4664c2e3a287f031a329f207f"
+  },
+  "yue-n.gz": {
+    "bytes": 4612503,
+    "count": 8,
+    "sha256": "e796916e347b4bdb28e14a8cdfd4105d6380b2ce5ed55ff734f1e243377df82d"
+  },
+  "yue-s.gz": {
+    "bytes": 2437711,
+    "count": 4,
+    "sha256": "14cb043f4c37755761db5f747adb891fd3be9b514d84d77cc8a24e38ed0d6859"
+  },
+  "yue-t.gz": {
+    "bytes": 2159421,
+    "count": 4,
+    "sha256": "16e483fb9236d27973643c9d9baf0cd03ad0ba38b5d24b5d44acf5df106393e3"
+  },
+  "yue-z.gz": {
+    "bytes": 2048135,
+    "count": 4,
+    "sha256": "0fa99597f024e82d7d5f8bc81f60519f112ff52b5f035feec6bb3123395023f8"
+  }
+}
