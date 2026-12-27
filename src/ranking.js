@@ -1,5 +1,4 @@
   // These are initial evidence weights, not probabilities calibrated against human labels.
-  const exampleThreshold=75;
   function compareMeanings(a,b) {
     return b.rank-a.rank || b.confidence-a.confidence || Number(!!b.spoken)-Number(!!a.spoken);
   }

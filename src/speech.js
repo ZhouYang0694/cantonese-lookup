@@ -60,13 +60,14 @@
     if (!playing) return;
     const old=playing;playing=null;
     releaseAudio(old);
-    old.button.textContent="播放";old.button.setAttribute("aria-pressed","false");old.message.textContent="";
+    resumeDraw();
+    old.button.textContent="播放";old.button.setAttribute("aria-label",old.button.getAttribute("aria-label").replace(/^停止/,"播放"));old.button.setAttribute("aria-pressed","false");old.message.textContent="";
   }
   function startAudio(button,message,parts) {
     const same=playing?.button===button;
     stopAudio();if (same) return;
     const state={button,message};playing=state;
-    button.textContent="停止";button.setAttribute("aria-pressed","true");
+    button.textContent="停止";button.setAttribute("aria-label",button.getAttribute("aria-label").replace(/^播放/,"停止"));button.setAttribute("aria-pressed","true");
     // Unlock output during the click, before awaiting synthesis or a remote audio failure.
     const AudioOutput=window.AudioContext || window.webkitAudioContext;
     let ready;

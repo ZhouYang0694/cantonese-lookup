@@ -1,4 +1,4 @@
-  const exampleProviders={words:"《粤典》",corpus:"Tatoeba",ai:"DeepSeek"};
+  const exampleProviders={site:"本站自拟",words:"《粤典》",corpus:"Tatoeba",ai:"DeepSeek"};
   const excerptLimit=60;
   const sentenceEnds=/(?:[。！？!?；;\n]+|\.+(?=\s|$))[」』”’）)]*/gu;
   const clauseEnds=/[，,：:。！？!?；;\n]+[」』”’）)]*/gu;
@@ -16,7 +16,7 @@
     }
     const patterns=terms.map(term=>{
       const literal=term.replace(/[.*+?^$(){}|[\]\\]/g,"\\$&").replace(/ +/g,"\\s+")
-        .replace(/(?<=\p{Script=Han})(?=\p{Script=Han})/gu,"\\s*");
+        .replace(/(?<=\p{Script=Han})(?=[\p{Script=Han}a-z0-9])|(?<=[a-z0-9])(?=\p{Script=Han})/gu,"\\s*");
       return (/^[a-z0-9]/.test(term)?"(?<![a-z0-9])":"")+literal+(/[a-z0-9]$/.test(term)?"(?![a-z0-9])":"");
     });
     const pattern=new RegExp(patterns.join("|"),"gu"),ranges=[];
@@ -76,13 +76,15 @@
   }
   function markedText(text,ranges,part,translation=false) {
     const body=node("span",translation?"example-text translation":"example-text");
-    body.lang=translation?"zh":"yue";
+    body.lang=translation?"zh-CN":"yue-Hant";
     if (!part) {body.append(node("span","ellipsis",translation?"… 查看完整译文":"… 查看完整原句"));return body;}
     let pos=part.start;
     if (pos) body.append(node("span","ellipsis","…"));
     for (const hit of ranges) {
       if (hit.start<pos || hit.end>part.end) continue;
-      body.append(text.slice(pos,hit.start),node("mark","",text.slice(hit.start,hit.end)));pos=hit.end;
+      const phrase=text.slice(hit.start,hit.end);
+      body.append(text.slice(pos,hit.start),node("mark",[...phrase].length<=8?"short-term":"",phrase));
+      pos=hit.end;
     }
     body.append(text.slice(pos,part.end));
     if (part.end<text.length) body.append(node("span","ellipsis","…"));
@@ -129,7 +131,7 @@
     const line=languageLine(false),credit=node("p","meta",e.basis);
     if (e.source) credit.append(" ",external(e.source));
     if (e.translation) credit.append(" ",external(e.translation));
-    if (!cn && e.provider!=="ai") credit.append(" ",view.translationStatus || (modelSession()?"原来源未附普通话译文。":"启用 DeepSeek 可补译这条例句。"));
+    if (!cn && e.provider!=="ai") credit.append(" ",view.translationStatus || "原句未附普通话译文。");
     if (insideNotes) area.append(credit);
     else {
       const contents=[credit];

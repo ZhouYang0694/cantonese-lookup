@@ -1,67 +1,68 @@
 # Cantonese Lookup · 粤语怎么说
 
-[简体中文](README.md) · **English**　｜　[Open the dictionary](https://zhouyang0694.github.io/cantonese-lookup/) · [Look up 休息](https://zhouyang0694.github.io/cantonese-lookup/?q=休息)
+[简体中文](README.md) · **English**　｜　[Open the dictionary](https://zhouyang0694.github.io/cantonese-lookup/) · [Look up 充电宝](https://zhouyang0694.github.io/cantonese-lookup/?q=充电宝)
 
-How would you ask a friend for a power bank in Cantonese? A translation might give you 充電寶, while a friend in Hong Kong might call it 尿袋. Search with a Mandarin word or phrase and compare Cantonese expressions, pronunciations, examples and regional evidence side by side. The dictionary interface is in Chinese.
+How would you ask a friend for a power bank in Hong Kong? Look up the Mandarin term 充电宝, listen to 尿袋, and expand 充電寶 or another expression to compare examples and regional usage. The interface is in Chinese.
 
-![A real search for 充电宝 showing 尿袋, 充電寶 and 奶媽, with Jyutping, usage labels and source examples](.github/media/power-bank.png)
+![A lookup for 充电宝 showing 尿袋 and two alternative expressions](.github/media/power-bank.png)
 
-This screenshot shows a dictionary-only lookup. The Cantonese definitions and examples pictured come from Words.hk. Each card identifies its source. [Words.hk licensing](https://words.hk/base/hoifong/)
+Definitions and source examples in the screenshot come from [Words.hk](https://words.hk/base/hoifong/). Results can vary with the online sources.
 
-## Try a lookup
+## Using the dictionary
 
-1. Open the site and enter a Mandarin word or phrase. Try 充电宝 (“power bank”), 看电影 (“watch a film”) or 休息 (“rest”).
-2. Compare the senses and region labels. Select **播放** beside a Jyutping reading to hear that pronunciation. Hover over a source icon, or tap it on a phone, to inspect the original entry and supporting evidence.
-3. For AI features, open **DeepSeek 设置** at the top right, enter your own API key, select **启用**, and search again. In the follow-up box you can ask which expression fits a particular Mandarin sentence or request two new examples.
-4. The home card features 豬豬, a Hong Kong nursery expression for sleep. Its recording and bilingual example are preloaded. Opening the page makes no model request.
+- Play the home example, 瞓覺覺豬, to hear the two different tones of 覺. Searching for 训觉觉猪 also works.
+- Press `/` to focus the search field. Search for 看 and choose a more specific phrase such as 看电影. Share the URL to repeat a lookup. Only the query is included in the link.
+- Tap the source marks for original entries, translations and pronunciation evidence. The question mark explains the ranking. Opening an alternative loads its examples and additional readings on demand.
+- **检索过程** shows the sources consulted for the current query. **查询原理** explains the process through an interactive example. Switching between the two main views preserves the current lookup.
+- On sites with a configured gateway, **AI 辨析** compares usage. You can also request a missing example or translation or ask a follow-up question. The top-right menu shows your remaining allowance.
 
-| Feature | Dictionary only | With your DeepSeek key |
-| --- | --- | --- |
-| Compare expressions, senses, sources and regions | ✓ | ✓ |
-| Read attested Jyutping, play a reading, browse source examples and available translations | ✓ | ✓ |
-| Expand Mandarin and Cantonese candidates and compare related meanings | | ✓ |
-| Estimate spoken and written usage, fill gaps in readings, examples and Mandarin translations | | ✓ |
-| Ask follow-up questions using the search results as context | | ✓ |
+## Sources and ranking
 
-## Reading a result
+Chinese Open Wordnet and Cantonese Wordnet share interlingual sense IDs. Lookup also uses Words.hk headwords, a machine-assisted Mandarin reverse index and related terms. The ranking considers glosses, parts of speech and sense-level evidence. Equivalent spellings can share one entry while distinct regional records remain visible.
 
-- **One spelling can have several sources.** A card groups evidence from Cantonese Wordnet, Words.hk and Wiktionary. Distinct attested pronunciations are retained. Region labels tell you where a source records a usage.
-- **Examples and translations have separate credits.** Sense-specific dictionary examples come first, followed by Tatoeba sentences and directly linked Mandarin translations. Model-written examples and model translations are labeled individually. Long sentences open around the highlighted word and can be expanded.
-- **The two five-segment scales** show estimated spoken and written usage. An empty scale means the sense has not been scored. Ranking combines meaning, everyday spoken use and the narrowness of the context. Open the information icon for the reasoning.
-- **Reading sources and audio sources are identified separately.** Hong Kong speaker recordings are joined according to the selected Jyutping and tone, with prepared synthetic clips for known gaps. English words use British pronunciations and the locally running Cori voice. A mixed form such as 做 gym is spoken in both languages. An unknown English spelling is labeled when read out letter by letter.
+Local results appear first. English Wiktionary can supply regional usage and more readings. Examples come from the relevant dictionary sense, then Tatoeba and a bundled corpus. Source text and translations have separate credits. The local edition remains usable when an external source is unavailable.
 
-## What happens during a search
+The [Words.hk edition](docs/assets/words-hk-edition.json) includes 53,206 entries with definitions and 20,466 aligned reverse-index rows. An index maps spellings and IDs to independently readable dictionary blocks. Opening the home page does not fetch the dictionary.
 
-1. Chinese Open Wordnet supplies related Mandarin expressions and links to Cantonese Wordnet through shared ILI sense identifiers. In parallel, the app queries Words.hk headwords, its Mandarin reverse index, and regional tables from Wiktionary.
-2. The app expands candidates and compares senses, parts of speech and independent evidence. With AI enabled, DeepSeek can also suggest additional expressions. Model-only suggestions stay identifiable.
-3. Each sense receives a match score. A card ranks by its best-supported sense, the spoken usage estimate and any contextual restriction. With AI enabled, a score of **75/100** triggers automatic completion of missing examples and Mandarin translations. Other senses can be completed on demand. Scores are estimates.
-4. Words.hk is served from an edition reconciled with the publisher’s complete CSV. The wordnets use pinned datasets. Wiktionary and Tatoeba supplement results online, with a bundled sentence snapshot when the corpus API is unavailable. Audio assets load on demand. The first neural English playback downloads roughly 28 MiB of model data in small parts, reused within the page.
+Cantonese playback joins individual Hong Kong syllable recordings using the displayed Jyutping and tones. Missing recordings can use synthetic audio. The British English voice runs locally using Piper Cori and can download about 28 MiB on first use. Mixed terms are read in segments. Estimated pronunciations are labeled.
 
-This edition contains **53,206 entries with definitions** from the official Words.hk CSV. The Mandarin reverse index retains 20,466 mappings aligned to the corresponding senses. The release preserves the publisher’s editorial status. [Edition record](docs/assets/words-hk-edition.json)
+## Optional DeepSeek features
 
-## Keys and costs
+AI runs only after an explicit action. A comparison reviews up to eight candidates and may suggest up to two more. Frequency estimates and model-generated material are labeled separately from dictionary evidence.
 
-The public site is hosted on GitHub Pages. Your API key stays in page memory and is sent directly to the official DeepSeek endpoint by your browser. Refresh the page or choose **关闭并清除密钥** to clear it. AI requests send the query, relevant evidence and any follow-up text to DeepSeek. Online dictionaries receive the terms needed for their lookups. One search can make several model calls, billed to the DeepSeek account that supplied the key. [DeepSeek pricing](https://api-docs.deepseek.com/quick_start/pricing)
+The server supplies the provider key. By default each browser gets **10 comparisons, examples or translations combined, plus 5 follow-ups per day**. Allowances reset at midnight UTC+8. Reusing an identical cached comparison or example in the same page costs no additional call. Site and network limits also apply. Dictionary searches and pronunciation do not use this allowance.
 
-## Run locally or maintain the app
+Online dictionary services receive the necessary search terms. AI requests can include the query, relevant entries, question and recent conversation. Avoid submitting personal information. The browser stores the theme and a random visitor identifier. The usage database stores daily pseudonymous identifiers and counters. See [gateway setup](gateway/README.md).
 
-Clone the repository or extract its ZIP, then run this command from its root:
+## Run locally
+
+Use Python 3.10+ and Node.js 24+ from the repository root.
 
 ```sh
-python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
+python3 -B scripts/build.py
+node scripts/preview.mjs --demo
 ```
 
-Open the [local dictionary](http://127.0.0.1:8000/). The repository includes a runnable static site, dictionary snapshots and on-demand audio resources. Use a recent Safari, Chrome, Edge or Firefox with the files served over HTTP.
+Visit the [local preview](http://127.0.0.1:8470/). The preview uses real quota logic and offline model fixtures for 充电宝, 睡觉, 看电影 and 休息. Restarting clears the in-memory database. Dictionary sources may still be queried online.
 
-| Path | Purpose |
-| --- | --- |
-| `src/` | Page template and shared lookup logic. See `ranking.js` for scores and `model.js` for model interaction. |
-| `docs/` | GitHub Pages site, including the speech worker, styles and data assets. |
-| `scripts/build.py` | Standard-library Python build. Run `python3 scripts/build.py` after editing `src/`. |
-| `gateway/` | Optional invitation-only gateway. The public Pages site uses visitors’ own keys directly. |
+For a dictionary-only preview, serve the default build with `python3 -m http.server 8000 --bind 127.0.0.1 --directory docs`. A plain static build with no gateway hides the AI controls.
 
-To prepare the invitation-only edition, run `python3 scripts/build.py --internal` with Node.js available. Build outputs go to the Git-ignored `private/` directory. The gateway authenticates invitations and reads the provider key from the server environment. Both editions share the same lookup logic. [Gateway setup](gateway/README.md)
+## Maintenance and tests
 
-## License and credits
+The HTML templates and application logic live in `src/`. Query coordination, selective loading and ranking are in `search.js`, `lexicon.js` and `ranking.js`. The published `docs/` tree also holds the CSS, navigation, theme, speech engine and data files. Rebuild after changing source files or notices. Only a gateway-enabled release needs the `--api-origin` option. The [deployment guide](gateway/README.md) covers both the public and invitation builds.
 
-Original software is licensed under the **PolyForm Noncommercial License 1.0.0** for personal learning and other permitted noncommercial purposes. Third-party dictionaries, example sentences, recordings, models and libraries retain their own terms. The source controls on each card lead to the underlying entries. [Software license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+`scripts/prepare_words.py` reconciles a new edition and updates its directory. `scripts/lookup_assets.py` regenerates the grouped entries, directory and home audio from the bundled resources. Routine interface changes do not require either script.
+
+```sh
+node --test tests/*.test.mjs
+LEXICON_SAMPLES=250000 node --test tests/lexicon.test.mjs
+python3 -B tests/browser.py
+python3 -B scripts/audit.py --worktree
+git diff --check
+```
+
+The larger comparison checks selective lookup against the full edition. The browser suite requires Python Playwright and Chromium and intercepts external requests. The audit defaults to staged files. Use `--worktree` for local changes and `--ref HEAD` for a commit.
+
+## Licence
+
+Original code is licensed under [PolyForm Noncommercial 1.0.0](LICENSE). Third-party dictionaries, examples, recordings, fonts and software retain their respective licences. Preserve the [copyright and attribution notices](THIRD_PARTY_NOTICES.md) when redistributing permitted materials.

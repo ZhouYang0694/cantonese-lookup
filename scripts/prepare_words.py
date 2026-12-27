@@ -132,6 +132,8 @@ def reconcile(official, original, parsed, reverse):
         "source_rows":len(current),"entries_with_definitions":len(entries),"unchanged_parsed_records":unchanged,
         "records_parsed_from_official_text":len(entries)-unchanged,"aligned_reverse_index_rows":len(index)-1}
     (ASSETS/"words-hk-edition.json").write_text(json.dumps(report,indent=2)+"\n")
+    from lookup_assets import lookup_directory
+    lookup_directory()
     print(json.dumps(report,ensure_ascii=False))
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)

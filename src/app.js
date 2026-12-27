@@ -1,18 +1,12 @@
 (async () => {
   "use strict";
-  const searchButton = document.querySelector("#searchForm button[type=submit]");
-  searchButton.disabled = true;
-  const startup = document.getElementById("progress");
-  startup.textContent = "正在载入词库…";
-  const data = await readData("core");
-  startup.textContent = "";
-  searchButton.disabled = false;
+  const byId = id => document.getElementById(id);
+  let data, coreJob;
   const input = document.getElementById("query");
   const heading = document.getElementById("heading");
   const content = document.getElementById("content");
   const status = document.getElementById("status");
   const progress = document.getElementById("progress");
-  const searchInfo = document.getElementById("searchInfo");
   const wordnetUrl = "https://github.com/lmorgadodacosta/CantoneseWN";
   const mandarinUrl = "https://bond-lab.github.io/cow/";
   const lexUrl = "https://words.hk/faiman/analysis/wordslist/";
@@ -41,13 +35,14 @@
     a.href = pair[1]; a.target = "_blank"; a.rel = "noopener noreferrer";
     return a;
   }
-  const marks={words:"典",net:"網",wiki:"W",corpus:"❝",help:"?"};
+  const marks={site:"例",words:"典",net:"網",wiki:"W",corpus:"❝",help:"?"};
   let activeTip=null, tipSequence=0;
   function closeTip() {
     if (!activeTip) return;
     activeTip.panel.hidden=true;
     activeTip.button.setAttribute("aria-expanded","false");
     activeTip=null;
+    resumeDraw();
   }
   function placeTip() {
     if (!activeTip) return;
@@ -97,36 +92,19 @@
     closeTip();e.preventDefault();
   });
   window.addEventListener("resize",placeTip);
-  const settings=document.getElementById("aiSettings");
-  function dismissSettings(e) {
-    if (settings.open && !settings.contains(e.target)) settings.open=false;
-  }
-  window.addEventListener("pointerdown",dismissSettings,true);
-  window.addEventListener("focusin",dismissSettings);
-  settings.addEventListener("keydown",e=>{
-    if (e.key==="Escape" && settings.open) {
-      settings.open=false;document.getElementById("aiSummary").focus();e.preventDefault();
-    }
-  });
-  searchInfo.append(infoTip("help","检索信息",status,document.getElementById("trace")));
-  function searchStatus(detail,visible="") {
-    status.textContent=detail;progress.textContent=visible;
-  }
   function frequencyMeters(ai) {
-    const meters=node("div","meters");
+    const row = node("div","meters");
+    const labels = ["","极少用","较少用","偶尔用","常用","很常用"];
     for (const [label,score] of [["口语",ai?.spoken],["书面",ai?.written]]) {
-      const row=node("div","meter"),bars=node("span","segments");
-      row.setAttribute("role","img");
-      row.setAttribute("aria-label",label+"常用程度"+(score?" "+score+"/5，模型估计":"暂无评分"));
-      for (let n=1;n<=5;n++) bars.append(node("i",n<=score?"segment filled":"segment"));
-      row.append(node("span","",label+"常用度"),bars,node("span","meter-value",score?score+"/5":"—"));
-      meters.append(row);
+      if (score) row.append(node("span","",label+labels[score]));
     }
-    return meters;
+    if (row.childElementCount) row.append(infoTip("ai","常用程度估计",node("p","","由 DeepSeek 估计，不代表实测词频。")));
+    else row.hidden = true;
+    return row;
   }
   function key(s) {
     return transform(s.normalize("NFKC").trim().toLowerCase().replace(/\s+/g," "), data.ts)
-      .replace(/(?<=\p{Script=Han}) (?=\p{Script=Han})/gu, "");
+      .replace(/(?<=\p{Script=Han}) (?=[\p{Script=Han}a-z0-9])|(?<=[a-z0-9]) (?=\p{Script=Han})/gu, "");
   }
   function transform(s, table) { return Array.from(s, c => Object.hasOwn(table,c) ? table[c] : c).join(""); }
   function addAlias(index, alias, entry) {
@@ -137,7 +115,7 @@
   }
 
   /*__SPEECH__*/
-  const ambiguousTraditional=new Set(data.ambiguousSt);
+  let ambiguousTraditional;
   function traditionalForReading(word) {
     return Array.from(word,ch=>ambiguousTraditional.has(ch)?ch:data.st[ch] || ch).join("");
   }
@@ -204,24 +182,36 @@
   const lookup = new Map();
   const mandarinOnly = new Map();
   const cantoneseGroups=new Map();
-  for (const [ili, aliases, words, gloss, pos, english] of data.wordnet) {
-    const group = {key:ili, aliases, words, gloss, pos, english, net:true};
-    for (const alias of aliases) addAlias(lookup, alias, group);
-    for (const [word] of words) addAlias(cantoneseGroups,word,group);
-  }
-  for (const [id,pos,english,words] of data.readingGroups) {
-    const group={key:id,pos,english,words,net:true,readingOnly:true};
-    for (const [word] of words) addAlias(cantoneseGroups,word,group);
-  }
-  for (const [id, aliases, pos, english] of data.mandarinSynonyms) {
-    const sense = {key:id, aliases, pos, english};
-    for (const alias of aliases) addAlias(mandarinOnly,alias,sense);
-  }
-  document.getElementById("inventory").textContent = "《粤典》发布包共 " + data.hkCount.toLocaleString("zh-CN") +
-    " 个条目。首次联网读取该版本，以后可复用浏览器缓存。离线可查同版完整词典和普通话索引。香港粤语词网与普通话词网按义项编号对齐；维基词典和 Tatoeba 按搜索词在线查询。";
-  document.getElementById("licenses").textContent = data.hkNotice + "\n\nChinese Open Wordnet\n" + data.cowLicense + "\n\nPrinceton WordNet 3.0\n" +
-    data.princetonLicense + "\n\nOpenCC\n" + data.ccLicense;
+  function ensureCore() {
+    if (!coreJob) coreJob=readData("core").then(snapshot=>{
+      data=snapshot;
+      ambiguousTraditional=new Set(data.ambiguousSt);
+      lookup.clear();mandarinOnly.clear();cantoneseGroups.clear();
+      for (const [ili, aliases, words, gloss, pos, english] of data.wordnet) {
+        const group = {key:ili, aliases, words, gloss, pos, english, net:true};
+        for (const alias of aliases) addAlias(lookup, alias, group);
+        for (const [word] of words) addAlias(cantoneseGroups,word,group);
+      }
+      for (const [id,pos,english,words] of data.readingGroups) {
+        const group={key:id,pos,english,words,net:true,readingOnly:true};
+        for (const [word] of words) addAlias(cantoneseGroups,word,group);
+      }
+      for (const [id, aliases, pos, english] of data.mandarinSynonyms) {
+        const sense = {key:id, aliases, pos, english};
+        for (const alias of aliases) addAlias(mandarinOnly,alias,sense);
+      }
+      document.getElementById("inventory").textContent = "《粤典》发布包共 " + data.hkCount.toLocaleString("zh-CN") +
+        " 个条目。词典按需加载。香港粤语词网与普通话词网按义项编号对齐。维基词典和 Tatoeba 按搜索词在线查询。";
+      document.getElementById("licenses").textContent = data.hkNotice + "\n\nChinese Open Wordnet\n" + data.cowLicense + "\n\nPrinceton WordNet 3.0\n" +
+        data.princetonLicense + "\n\nOpenCC\n" + data.ccLicense;
 
+    }).catch(err=>{coreJob=null;throw err;});
+    return coreJob;
+  }
+  input.addEventListener("focus",()=>ensureCore().catch(()=>{}),{once:true});
+  byId("showCredits").addEventListener("click",()=>{
+    ensureCore().catch(()=>{byId("inventory").textContent="词库未能载入，完整授权说明仍可从下方链接访问。";});
+  });
   function sheet(entry) {
     const id = entry.title.slice(modulePrefix.length);
     const aliases = new Set([key(id)]), by = Object.create(null);
@@ -305,7 +295,6 @@
     return readData(id === "hk-snapshot" ? "words-hk" : "examples");
   }
   function indexEntries(records) {
-    if (Object.keys(records).length !== data.hkCount) throw Error("Incomplete edition");
     const byForm = new Map();
     for (const entry of Object.values(records)) for (const variant of entry.variants) addAlias(byForm, variant.w, entry);
     return {records, byForm};
@@ -335,9 +324,7 @@
       return request;
     };
   }
-  const getDictionary=editionIndex(async()=>indexEntries(await unpackScript("hk-snapshot")));
-  const getMandarin=editionIndex(()=>indexMandarin(data.hkMandarin));
-
+  /*__LEXICON__*/
   function hkSource(entry, word) {
     return entry.published
       ? ["《粤典》词条 " + entry.id, "https://words.hk/zidin/"+encodeURIComponent(word)+"#w"+entry.id]
@@ -361,7 +348,8 @@
       source(card,["香港粤语词网",wordnetUrl]); source(card,["普通话词网",mandarinUrl]);
     } else {
       for (const [city,note] of locationsFor(g,card.word)) card.regions.add(city+(note?"（"+note+"）":""));
-      source(card,["维基词典地区词表",g.url]);
+      if (g.register) card.register=g.register;
+      source(card,[g.entryLabel || "维基词典地区词表",g.url]);
     }
   }
   function addGroup(cards,g) {
@@ -427,6 +415,7 @@
     const level=ids.length?3:indexed.length?2:0;
     let basis="";
     if (direct.some(g=>g.net)) basis="普通话词网与香港粤语词网收在同一义项";
+    else if (direct.some(g=>g.entryLabel)) basis="维基词典收录了这个儿语用法";
     else if (direct.length) basis="维基词典地区词表直接对应这个义项";
     else if (matched.length) basis="《粤典》义项与搜索词的词典释义吻合";
     else if (indexed.length) basis="《粤典》普通话反查索引命中，具体义项待核实";
@@ -800,12 +789,34 @@
       new RegExp("(?<![a-z0-9])"+target+"(?![a-z0-9])").test(s);
     return s.includes(target);
   }
+  // Use the same source sentence for AI comparison and for the expanded view.
+  // Reading a local definition here neither renders the card nor calls a corpus.
+  function dictionaryExamples(card,s,query) {
+    const {entry,def}=s,pair=hkSource(entry,card.word);
+    const notes=[], sentences=[];
+    for (const eg of def.egs) {
+      const text=flatten(eg.yue?.[0]);
+      if (!text) continue;
+      const exact=matchesForm(text,card.word);
+      if (!exact && !entry.variants.some(v=>matchesForm(text,v.w))) continue;
+      if (!sentencePunctuation.test(text)) {if (exact) notes.push(text);continue;}
+      const cn=flatten(eg.zho?.[0]);
+      const egEnglish=flatten(eg.eng).toLowerCase();
+      const hints=[...card.groups.values()].flatMap(g=>g.net?g.english:[g.gloss]).filter(Boolean);
+      const relevant=hints.some(h=>engPart(h) && egEnglish.includes(engPart(h))) || (cn && matchesForm(cn,query));
+      const specific=key(text).replaceAll(key(card.word),"");
+      const overlap=[...new Set(specific)].filter(ch=>/\p{Script=Han}/u.test(ch) && card.context?.includes(ch)).length;
+      sentences.push({text,cn,exact,relevant,overlap,variants:entry.variants.map(v=>v.w),provider:"words",basis:exact?"《粤典》义项原句":"《粤典》义项原句 · 保留原句写法",source:pair});
+    }
+    sentences.sort((a,b)=>Number(b.relevant)-Number(a.relevant) || Number(b.exact)-Number(a.exact) || b.overlap-a.overlap);
+    return {notes,sentences};
+  }
   function addDictionarySense(card,s,container,seen,query,details,pronunciation,readingUpdates) {
     const {entry,def,idx}=s, pair=hkSource(entry,card.word);
     const section=node("section","sense");
     if (s.sameSpelling) section.append(node("p","meta","《粤典》同形词的义项"));
     const label=[...entry.poses,...entry.labels].join(" · ");
-    const primary=node("p","");primary.append(node("span","field",label?label+"　":"释义　"),lines(def.yue));
+    const primary=node("p","");primary.append(node("span","field",label?label+"　":"释义　"),lines(def.yue));primary.lang="yue-Hant";
     section.append(primary);
     if (s.sameSpelling || pronunciation.bySense) {
       const reads=entryReadings(entry,card.word);
@@ -828,22 +839,7 @@
     }
     if (card.regionalReference && def.eng) details.append(node("p","meta","《粤典》英释　"+lines(def.eng)));
     if (entry.variants.length>1) details.append(node("p","meta","《粤典》同条写法　"+entry.variants.map(v=>v.w).join("、")));
-    const notes=[], sentences=[];
-    for (const eg of def.egs) {
-      const text=flatten(eg.yue?.[0]);
-      if (!text) continue;
-      const exact=matchesForm(text,card.word);
-      if (!exact && !entry.variants.some(v=>matchesForm(text,v.w))) continue;
-      if (!sentencePunctuation.test(text)) {if (exact) notes.push(text);continue;}
-      const cn=flatten(eg.zho?.[0]);
-      const egEnglish=flatten(eg.eng).toLowerCase();
-      const hints=[...card.groups.values()].flatMap(g=>g.net?g.english:[g.gloss]).filter(Boolean);
-      const relevant=hints.some(h=>engPart(h) && egEnglish.includes(engPart(h))) || (cn && matchesForm(cn,query));
-      const specific=key(text).replaceAll(key(card.word),"");
-      const overlap=[...new Set(specific)].filter(ch=>/\p{Script=Han}/u.test(ch) && card.context?.includes(ch)).length;
-      sentences.push({text,cn,exact,relevant,overlap,variants:entry.variants.map(v=>v.w),provider:"words",basis:exact?"《粤典》义项原句":"《粤典》义项原句 · 保留原句写法",source:pair});
-    }
-    sentences.sort((a,b)=>Number(b.relevant)-Number(a.relevant) || Number(b.exact)-Number(a.exact) || b.overlap-a.overlap);
+    const {notes,sentences}=dictionaryExamples(card,s,query);
     const ex=sentences.find(e=>!seen.has(e.text)) || sentences[0];
     const unit=s.sameSpelling?null:exampleUnit(section,card,s);
     if (ex) {
@@ -862,7 +858,7 @@
   async function corpusBackup(card,aliases) {
     corpusSnapshot ||= unpackScript("corpus-snapshot").then(rows=>rows.map(row=>[...row,key(row[1]) ]));
     let rows;
-    try {rows=await corpusSnapshot;} catch {return null;}
+    try {rows=await corpusSnapshot;} catch {corpusSnapshot=null;return null;}
     const candidates=[];
     const target=key(card.word);
     for (const [id,text,owner,translations,normalized] of rows) {
@@ -908,7 +904,7 @@
     for (const {entry,sameSpelling} of card.senses.values()) {
       if (!sameSpelling) hk.set(entry.id,hkSource(entry,card.word));
     }
-    for (const g of card.groups.values()) if (!g.net) regional.set(g.url,["维基词典地区词表",g.url]);
+    for (const g of card.groups.values()) if (!g.net) regional.set(g.url,[g.entryLabel || "维基词典地区词表",g.url]);
     if (hk.size) {
       const evidence=Array.from(hk.values(),external);
       if (card.headwordOnly) evidence.unshift(node("p","meta","《粤典》收有这个词头，具体含义请对照原释义。"));
@@ -931,8 +927,9 @@
     const line=node("div","wordline"),name=node("h3","",card.word);name.lang="yue-Hant";line.append(name);
     const details=node("div","card-notes"),readingInfo=node("div","reading-credit");
     if (card.also?.size) line.append(node("span","spellings","亦写作 "+[...card.also].join("、")));
-    const qualifier=card.ai?.contextual?"限特定语境":card.ai?.pending?"词义待核实":card.ai?.modelOnly?"模型建议":"";
+    const qualifier=card.ai?.modelOnly?"模型建议":card.ai?.contextual?"限特定语境":card.ai?.pending?"词义待核实":"";
     if (qualifier) line.append(node("span","meta",qualifier));
+    if (card.register) line.append(node("span","region",card.register));
     const regions=[...card.regions];
     if (regions.length) {
       line.append(node("span","region",[...new Set(regions.map(r=>r.replace("（《粤典》释义）","")))].join("、")));
@@ -945,13 +942,9 @@
     identity.append(line,readingBox);head.append(identity,frequencyMeters(card.ai));box.append(head);
     if (card.support?.basis) details.append(node("p","meta","词义依据　"+card.support.basis+"。"));
     details.append(node("p","meta",rankingNote(card.ranking.best)));
-    details.append(node("p","meta","匹配分按本次查到的词义证据估算。启用 DeepSeek 时，达到 "+exampleThreshold+" 分的义项会自动补例句和译文。"));
-    details.append(readingInfo,node("p","meta","常用程度由 DeepSeek 估计。口语包括对话和口语化聊天，书面指文章、公告等正式文字。1 至 5 分表示在相应场景的常见程度。灰格和 — 表示暂无评分。"));
-    if (!card.ai?.spoken || !card.ai?.written) {
-      const reason=card.ai?.scoreReason || (modelSession()?"本次尚未取得这个词的模型评分。":"当前为仅查词典模式，口语和书面评分需启用 DeepSeek。");
-      details.append(node("p","meta",reason));
-    }
-
+    details.append(node("p","meta","匹配分来自本次查到的义项证据。展开某个说法时，才会继续查找缺失的语料。"));
+    details.append(readingInfo);
+    if (card.ai) details.append(node("p","meta","口语和书面常用程度由 DeepSeek 估计。评分只供参考，不代表实测词频。"));
     const a=card.ai;
     const mainSenses=[...card.senses.values()].filter(s=>!s.sameSpelling);
     const suggested=[...new Set((a?.meanings || []).filter(Boolean))];
@@ -987,7 +980,7 @@
     for (const g of card.groups.values()) {
       const meaning=groupMeaning(g);
       if (!meaning) continue;
-      const label=g.net?"词网义项":"地区词表义项";
+      const label=g.net?"词网义项":g.entryLabel?"维基词典义项":"地区词表义项";
       details.append(node("p","meta",label+"　"+meaning));
       if (!glosses.has(meaning)) glosses.set(meaning,[]);
       glosses.get(meaning).push(...(g.aliases || []));
@@ -1074,6 +1067,7 @@
     return blocks.filter(b=>b.readings.length).map(b=>({...b,split:blocks.length>1}));
   }
   async function supplementReadings(views,signal) {
+    let unavailable=false;
     // Read even when another dictionary supplied a pronunciation. Reuse the pages
     // already fetched during the regional lookup and keep each spelling's own revision.
     for (let i=0;i<views.length && !signal.aborted;i+=20) {
@@ -1081,7 +1075,7 @@
       const titles=new Set(batch.flatMap(({card})=>[card.word,traditionalForReading(card.word)]));
       let pages;
       try {pages=await withTimeout(signal,6000,sig=>revisions([...titles],sig));}
-      catch {pages=new Map(revisionCache);}
+      catch {unavailable=true;pages=new Map(revisionCache);}
       if (signal.aborted) return;
       const follow=new Set(),targets=new Map();
       for (const view of batch) {
@@ -1098,7 +1092,7 @@
         try {
           const more=await withTimeout(signal,6000,sig=>revisions([...follow],sig));
           for (const [title,page] of more) pages.set(title,page);
-        } catch { /* Keep the direct matches from this batch. */ }
+        } catch {unavailable=true;}
       }
       if (signal.aborted) return;
       for (const [view,names] of targets) {
@@ -1107,11 +1101,12 @@
         if (blocks.length) {view.card.wikiReadings=blocks;view.updateReadings();}
       }
     }
+    return !unavailable;
   }
   const corpusCache=new Map();
   async function withTimeout(parent,ms,fn) {
     const ctl=new AbortController(), abort=()=>ctl.abort();
-    if (parent.aborted) ctl.abort();
+    if (parent.aborted) throw new DOMException("查询已取消","AbortError");
     parent.addEventListener("abort",abort,{once:true});
     const timer=setTimeout(abort,ms);
     try {return await fn(ctl.signal);}
@@ -1121,7 +1116,7 @@
     if (corpusCache.has(word)) return corpusCache.get(word);
     const q=new URLSearchParams({lang:"yue",q:word,sort:"relevance",limit:"30","showtrans:lang":"cmn",
       "showtrans:is_direct":"yes",is_orphan:"no",is_unapproved:"no"});
-    const rows=await withTimeout(signal,15000,async sig=>{
+    const rows=await withTimeout(signal,4500,async sig=>{
       const response=await fetch("https://api.tatoeba.org/v1/sentences?"+q,{signal:sig,credentials:"omit",referrerPolicy:"no-referrer"});
       if (!response.ok) throw Error("HTTP "+response.status);
       const result=await response.json();
@@ -1155,29 +1150,6 @@
   const wikiCache=new Map();
   /*__CHAT__*/
   /*__MODEL__*/
-  function exampleNotice(label,detail) {
-    const line=node("div","inline-controls");
-    line.append(node("span","meta",label),infoTip("help","例句说明",node("p","",detail)));
-    return line;
-  }
-  function draw(query,cards,foldedCount=0,index) {
-    if (playing && content.contains(playing.button)) stopAudio();
-    if (activeTip && content.contains(activeTip.wrap)) closeTip();
-    const regional=cards.filter(c=>c.regionalReference).length;
-    const counts=[];
-    if (!regional || cards.length>regional) counts.push((cards.length-regional)+" 个说法");
-    if (regional) counts.push(regional+" 个地区用词");
-    const count=counts.join(" · ");
-    heading.replaceChildren(node("h2","",query),node("span","count",count));
-    content.replaceChildren();
-    const views=[];
-    for (const card of cards) {
-      const view=termCard(card,query,index);content.append(view.box);
-      views.push(view);
-    }
-    if (!cards.length) content.append(node("p","compare",foldedCount?"本次找到的候选都在下方的折叠区。":"现有来源里没有找到可核对的对应说法。"));
-    return views;
-  }
   function sourceExamplesForSearch(signal) {
     const rowsByWord=new Map(),stats={checked:0,failed:0,found:0};
     async function search(unit) {
@@ -1193,109 +1165,14 @@
       }
       if (signal.aborted) return;
       if (example) {setSlotExample(unit,example);stats.found++;}
-      else if (modelSession()) unit.slot.replaceChildren();
-      else unit.slot.replaceChildren(exampleNotice("例句暂缺","暂缺适用于这个义项的原句。启用 DeepSeek 可补写例句。"));
+      else unit.slot.replaceChildren();
     }
     function find(unit) {
       if (!unit.example && !signal.aborted) return unit.sourceTask ||= search(unit);
     }
     return {find,stats};
   }
-  function modeText(label,mode) {
-    return label+"（"+({online:"在线发布版",snapshot:"站点所载官方数据版",error:"未能读取"}[mode])+"）";
-  }
-  let inFlightSearch=null;
-  function run(raw,refresh=false) {
-    const normalized=key(raw);
-    const session=modelSession();
-    if (!refresh && inFlightSearch?.query===normalized && inFlightSearch.session===session) return inFlightSearch.promise;
-    const task={query:normalized,session};inFlightSearch=task;
-    task.promise=performSearch(raw,refresh).finally(()=>{if (inFlightSearch===task) inFlightSearch=null;});
-    return task.promise;
-  }
-  async function performSearch(raw,refresh) {
-    currentSearch?.abort();stopAudio();closeTip();
-    if (refresh) revisionCache.clear();
-    const ctl=new AbortController();currentSearch=ctl;resetChat();byId("trace").replaceChildren();byId("folded").replaceChildren();
-    const query=raw.normalize("NFKC").trim();input.value=query;
-    const homeEntry=byId("homeEntry");
-    if (query && !homeEntry.hidden && byId("homeAudio").paused===false) byId("homeAudio").pause();
-    homeEntry.hidden=Boolean(query);
-    heading.replaceChildren();content.replaceChildren();searchInfo.hidden=true;searchStatus("");
-    if (!query) {const msg="请输入一个普通话词语。";searchStatus(msg,msg);input.focus();return;}
-    if (query.length>48 || /[|{}\[\]<>\u0000-\u001f]/.test(query)) {const msg="请输入 48 个字符以内的词语或短语。";searchStatus(msg,msg);return;}
-    heading.append(node("h2","",query));searchInfo.hidden=false;
-    searchStatus("正在读取《粤典》发布词库、普通话索引和维基词典地区表…","正在查词…");
-    const k=key(query), aligned=lookup.get(k) || [];
-    const getRegions=async ()=>{
-      if (!refresh && wikiCache.has(k)) return {groups:wikiCache.get(k).mandarin,mode:"本次会话缓存"};
-      try {
-        const table=await withTimeout(ctl.signal,12000,async sig=>(await regionalTables([query],sig)).get(k));
-        const groups=table.mandarin;
-        if (!ctl.signal.aborted) wikiCache.set(k,table);
-        return {groups,mode:groups.length?"在线":"在线，未收对应表"};
-      } catch {return {groups:[],mode:"暂未连通"};}
-    };
-    const expansion=modelSession()?expandWithModel(query,ctl.signal).then(plan=>({plan}),error=>({error})):null;
-    const [hk,cmn,wiki]=await Promise.all([getDictionary(refresh),getMandarin(refresh),getRegions()]);
-    if (ctl.signal.aborted) return;
-    const groups=[...wiki.groups,...aligned];
-    const reference=queryEvidence(query,groups,hk.value,cmn.value);
-    const original=assemble(query,groups,hk.value,cmn.value,reference);
-    for (const card of original) rankCandidate(card);
-    original.sort(compareCards);
-    const base=[modeText("粤典",hk.mode),modeText("普通话索引",cmn.mode),"维基地区表（"+wiki.mode+"）"];
-    if (aligned.length) base.push("香港粤语词网（发布版）");
-    let session,modelError;
-    if (expansion) {
-      draw(query,original,0,cmn.value);
-      searchStatus("正在用 DeepSeek 扩词并核对词典义项…","正在整理说法…");
-      const e=await expansion;
-      if (ctl.signal.aborted) return;
-      if (e.error) modelError=e.error;
-      if (!unavailableModel(e.error)) {
-        try {
-          session=await gatherCandidates(query,original,e.plan || [],hk.value,cmn.value,ctl.signal,reference);
-          if (ctl.signal.aborted) return;
-          await reviewOnce(session,ctl.signal,message=>searchStatus("DeepSeek 正在对照词典义项和先前提出的说法。",message));
-        } catch (err) {modelError=err;}
-      }
-    }
-    if (ctl.signal.aborted) return;
-    const result=session?reviewedCards(session):{main:original,folded:[]};
-    if (session) showTrace(session);
-    const views=draw(query,result.main,result.folded.length,cmn.value);
-    showFolded(result.folded);
-    enableChat(query,views,ctl,result.folded);
-    const labels=[...base];
-    if (modelError) labels.push("DeepSeek 本次未完成 · "+modelError.message);
-    else if (session) labels.push("DeepSeek 扩词与核义");
-    const readings=supplementReadings(views,ctl.signal);
-    const notice=modelError?"DeepSeek 本次未完成，可在检索信息中查看原因。":"";
-    await completeLearningExamples(query,views.flatMap(v=>v.units),ctl.signal,modelError,
-      (extra,message)=>searchStatus([...labels,...extra].join(" · "),message || notice),
-      ()=>enableChat(query,views,ctl,result.folded));
-    await readings;
-    if (ctl.signal.aborted) return;
-    enableChat(query,views,ctl,result.folded);
-  }
-  document.getElementById("searchForm").addEventListener("submit",e=>{e.preventDefault();run(input.value);});
-  byId("homeSearch").addEventListener("click",event=>{
-    if (event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    input.value=new URL(event.currentTarget.href).searchParams.get("q");
-    input.focus();run(input.value);
-  });
-  input.addEventListener("input",()=>{
-    if (!input.value.trim() && byId("homeEntry").hidden) {
-      run("");
-      searchStatus("");
-    }
-  });
-  window.addEventListener("online",()=>{ if (input.value && !modelSession()) run(input.value,true); });
-  window.addEventListener("pagehide",()=>{stopAudio();currentSearch?.abort();});
-  const initialQuery=new URLSearchParams(location.search).get("q");
-  if (initialQuery) run(initialQuery);
+  /*__SEARCH__*/
 })().catch(() => {
   document.getElementById("progress").textContent = "基础词库未能载入。请检查网络后刷新页面。";
 });
