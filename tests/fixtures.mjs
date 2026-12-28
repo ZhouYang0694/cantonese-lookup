@@ -1,5 +1,6 @@
 // Synthetic model responses for offline tests only. Never used by the public site or demo.
 const scenes={
+  "骑车":["骑自行车",["骑自行车"],[["踩單車","89799/0",5,2,"泛指騎自行車，唔會用呢個講法。"],["踩單車返工","",4,2,"表示骑自行车上班。"]]],
   "充电宝":["外出给手机充电",["移动电源","便携式电源"],[
     ["尿袋","90587/0",5,2,"和朋友借充电宝时，香港口语常说「尿袋」。"],
     ["充電寶","120056/0",4,4,"可以直接用于商品名称。"],
@@ -90,6 +91,10 @@ export async function demoAnswer(task,input) {
       return {word,spoken,written,usage,fit:"yes",ids:id?[id]:[],
         example:ref?.example?"":yue,translation:ref?.example?translate(ref.example):cmn};
     });
+    if (name==="骑车") {
+      Object.assign(items[0],{meaning:"騎自行車時可以說「踩單車」。"});
+      Object.assign(items[1],{meaning:"骑车上班",fit:"context",scope:"narrow",collocationOf:"踩單車"});
+    }
     if (name==="看书") for(const word of ["宣讀","朗讀","念"]) {
       if (input.candidates.some(c=>c.word===word)) items.push({word,fit:"no",ids:[]});
     }

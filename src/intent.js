@@ -114,6 +114,29 @@
     const ordered=[...selected,...direct.slice(0,3),...specific,...both,...valid.filter(c=>c.proposed),...valid];
     return [...new Set(ordered)].slice(0,8);
   }
+  function groupCollocations(state) {
+    // Attach an unverified longer phrase only to an independently accepted headword.
+    // Never collapse whole senses of a polysemous query just because they share a prefix.
+    if (state.context || state.plan?.senses.length>1) return;
+    const heads=state.cards.filter(c=>c.reviewed && !c.ai.modelOnly)
+      .sort((a,b)=>b.word.length-a.word.length);
+    if (!heads.length) return;
+    state.cards=state.cards.filter(card=>{
+      const a=card.ai;
+      if (!a?.modelOnly || key(card.word)===key(state.query)) return true;
+      const name=key(card.word),base=a.collocationOf && key(a.collocationOf);
+      if (!base && (!a.narrow || state.plan?.senses.length!==1)) return true;
+      const parent=heads.find(c=>{
+        const head=key(c.word);
+        if (!head || name.length<=head.length) return false;
+        return base ? head===base && name.includes(head) :
+          [...head].length>=2 && name.startsWith(head);
+      });
+      if (!parent) return true;
+      (parent.collocations ||= []).push({word:card.word,meaning:a.meaning || a.usage});
+      return false;
+    });
+  }
   function selectCards(state,all) {
     const selected=[],rest=[];
     for (const card of all.sort(compareIntent)) {

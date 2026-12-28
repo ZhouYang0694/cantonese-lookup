@@ -289,6 +289,8 @@ test("public Worker uses fixed upstream contract, no client key or user material
     assert.deepEqual(input.messages.map(m=>m.role),["system","user"]);
     assert.equal(input.response_format.type,"json_object");
     assert.equal(input.max_tokens,3200);
+    assert.match(input.messages[0].content,/简体普通话/);
+    assert.match(input.messages[0].content,/collocationOf/);
     return Response.json({choices:[{finish_reason:"stop",message:{content:JSON.stringify(draft)}}],usage:{total_tokens:123,prompt_tokens:100,completion_tokens:23}});
   });
   const response=await send("analyze",{route:publicWorker});

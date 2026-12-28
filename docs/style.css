@@ -218,6 +218,8 @@ details[open]>summary::after {transform:rotate(225deg);vertical-align:0}
 .meter b {font:500 14px/22px var(--title);color:var(--ink)}
 .meter+.meter::before {content:"";display:inline-block;align-self:center;width:1px;height:12px;background:var(--line);margin-right:10px}
 .card .meaning-line {font-size:15px;line-height:1.65;margin-top:10px}
+.card .collocation {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;margin-top:8px;font-size:14px;color:var(--secondary)}
+.card .collocation [lang] {color:var(--ink);font-weight:500}
 .card .example {padding-left:14px;margin-block:12px 0}
 .card-proof {color:var(--muted);margin-top:4px;font-size:var(--type-meta)}
 .card-proof>summary {display:flex;align-items:center;justify-content:flex-end;width:fit-content;margin-inline-start:auto;

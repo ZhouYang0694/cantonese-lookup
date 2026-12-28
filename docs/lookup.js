@@ -100,7 +100,7 @@
         item.append(node("span","",name),node("b","",labels[value] || "资料不足"));
         row.append(item);
       }
-    } else row.append(node("span","",card.assessing?"用法辨析中…":"常用度资料不足"));
+    } else row.append(node("span","","常用度资料不足"));
     return row;
   }
   function key(s) {
@@ -1516,7 +1516,7 @@
       unit.senseAliases=[...names[i]].filter(a=>a && a!==key(unit.card.word) && !names.some((set,j)=>i!==j && set.has(a)));
     }
   }
-  function termCard(card,query,index) {
+  function termCard(card,query,index,preview) {
     card.query=query;
     const box=node("article","card"),head=node("div","card-head"),identity=node("div","identity");
     const line=node("div","wordline"),name=node("h3","",card.word);
@@ -1527,7 +1527,6 @@
     const exampleInfo=card.exampleInfo=node("div","example-credit");
     more.append(summary,details);
     const a=card.ai;
-    if (a?.modelOnly) line.append(node("span","region","模型建议"));
     if (card.register) line.append(node("span","region",card.register));
     const spellings=new Set(card.also),sourceSenses=new Map();
     for (const {entry,idx} of card.senses.values()) {
@@ -1542,10 +1541,11 @@
     if (spellings.size) details.append(proofRow("其他写法",[...spellings].join("、")));
     if (card.regions.size) details.append(proofRow("地区",[...card.regions].join("、")));
     if (card.routes?.size) details.append(proofRow("检索",[...card.routes].join("、")));
-    const pronunciation=readingFor(card),readingBox=node("div","pronunciation");
+    const pronunciation=preview || readingFor(card),readingBox=node("div","pronunciation");
     const readingUpdates=[pronunciationView(card,readingBox,readingInfo)];
     identity.append(line,readingBox);
-    head.append(identity,frequencyMeters(card));
+    head.append(identity);
+    if (!preview) head.append(frequencyMeters(card));
     box.append(head);
     const best=card.ranking.best;
     const indexOnly=card.indexOnly && !card.groups.size;
@@ -1563,26 +1563,36 @@
     }
     const usage=a?.usage || a?.meanings?.[0];
     if (usage) box.append(node("p","meaning-line",usage));
+    for (const phrase of card.collocations || []) {
+      const line=node("p","collocation");
+      const word=node("span","",phrase.word);
+      word.lang="yue-Hant";
+      line.append(node("span","field","搭配"),word);
+      if (phrase.meaning) line.append(node("span","",phrase.meaning));
+      box.append(line);
+      details.append(proofRow("搭配","「"+phrase.word+"」由 DeepSeek 补充，未核对到独立的词典义项。"));
+    }
     const senses=node("div","definitions");
-    const units=knownExamples(card,senses,query,details,pronunciation,readingUpdates,index);
-    if (!units.length) {
-      if (!usage && glosses.size) box.append(node("p","meaning-line",glosses.keys().next().value));
+    const units=preview?[]:knownExamples(card,senses,query,details,pronunciation,readingUpdates,index);
+    if (!preview && !units.length) {
+      if (!a && glosses.size) box.append(node("p","meaning-line",glosses.keys().next().value));
       const unit=exampleUnit(box,card);
       unit.meaning=glosses.keys().next().value || usage;
       units.push(unit);
-    } else {
+    } else if (units.length) {
       units.sort((x,y)=>compareMeanings(rankExampleUnit(x),rankExampleUnit(y)));
       const first=units[0],section=first.slot.parentElement;
-      if (usage) {
+      if (a) {
         details.append(proofRow("原释义",section));
         box.append(first.slot,first.controls);
       } else box.append(section);
       if (senses.childElementCount) details.append(proofRow("其他义项",senses));
     }
     const primary=units[0];
-    if (!primary.example) primary.slot.append(node("p","meta","正在查找例句…"));
+    if (primary && !primary.example) primary.slot.append(node("p","meta","正在查找例句…"));
     const refs=node("div","sources"),sourceRow=proofRow("来源",refs);
-    details.append(proofRow("例句",exampleInfo),readingInfo,sourceRow);
+    if (!preview) details.append(proofRow("例句",exampleInfo));
+    details.append(readingInfo,sourceRow);
     function updateReadings(r=readingFor(card)) {
       for (const update of readingUpdates) update(r);
       const links=new Map([...card.sources.values(),...card.aliasRefs.values()].map(pair=>[pair[1],pair]));
@@ -1954,9 +1964,24 @@
       applyDecision(card,row,null);
       if (card.reviewed) state.cards.push(card);
     }
+    groupCollocations(state);
     state.hasReviewed=state.cards.some(c=>c.reviewed);
   }
+  // Only normalise explanatory prose. Preserve Cantonese quotations and dictionary originals.
+  function learnerNote(text) {
+    if (typeof text!=="string" || !/\p{Script=Han}/u.test(text)) return "";
+    const parts=text.split(/(「[^」]*」|『[^』]*』|“[^”]*”)/u);
+    for (let i=0;i<parts.length;i+=2) {
+      // A script conversion cannot translate Cantonese. Prefer the other field if
+      // the model copied a Cantonese gloss instead of explaining the usage.
+      if (/[嘅喺唔冇啲佢哋咗嗰嘢嚟咁畀]|呢(?:個|个|種|种|度|啲)/u.test(parts[i])) return "";
+      parts[i]=transform(parts[i],data.ts);
+    }
+    return parts.join("");
+  }
   function applyDecision(card,row,sent) {
+    const meaning=learnerNote(row.meaning);
+    row={...row,meaning,usage:learnerNote(row.usage) || meaning};
     const supplied=new Set(sent?.evidence.map(s=>s.id) || []);
     const ids=row.ids.filter(id=>supplied.has(id) &&
       (id.startsWith("d")?card.senses.has(id.slice(1)):card.groups.has(id.slice(1))));
@@ -1977,7 +2002,8 @@
     card.reviewed=true;
     const assessment=modelOnly?"模型建议，所选用法缺少已核对的词典义项。":"DeepSeek 结合所选语境和词典义项比较用法。";
     card.ai={spoken:row.spoken,written:row.written,proposed:!sent,modelOnly,usage:row.usage,assessment,meanings,
-      reading:!readingFor(card).main.size?row.jyutping:"",example:row.example,translation:row.translation,
+      meaning,collocationOf:row.collocationOf,narrow:row.scope==="narrow" || row.fit==="context",
+      reading:!readingFor(card).main.size?row.jyutping:"",example:row.example,translation:learnerNote(row.translation),
       sourceText:sent?.example || ""};
     rankCandidate(card,decision);
     if (!card.ai.usage) card.ai.usage=row.usage;
@@ -2304,6 +2330,29 @@
     const ordered=[...selected,...direct.slice(0,3),...specific,...both,...valid.filter(c=>c.proposed),...valid];
     return [...new Set(ordered)].slice(0,8);
   }
+  function groupCollocations(state) {
+    // Attach an unverified longer phrase only to an independently accepted headword.
+    // Never collapse whole senses of a polysemous query just because they share a prefix.
+    if (state.context || state.plan?.senses.length>1) return;
+    const heads=state.cards.filter(c=>c.reviewed && !c.ai.modelOnly)
+      .sort((a,b)=>b.word.length-a.word.length);
+    if (!heads.length) return;
+    state.cards=state.cards.filter(card=>{
+      const a=card.ai;
+      if (!a?.modelOnly || key(card.word)===key(state.query)) return true;
+      const name=key(card.word),base=a.collocationOf && key(a.collocationOf);
+      if (!base && (!a.narrow || state.plan?.senses.length!==1)) return true;
+      const parent=heads.find(c=>{
+        const head=key(c.word);
+        if (!head || name.length<=head.length) return false;
+        return base ? head===base && name.includes(head) :
+          [...head].length>=2 && name.startsWith(head);
+      });
+      if (!parent) return true;
+      (parent.collocations ||= []).push({word:card.word,meaning:a.meaning || a.usage});
+      return false;
+    });
+  }
   function selectCards(state,all) {
     const selected=[],rest=[];
     for (const card of all.sort(compareIntent)) {
@@ -2413,12 +2462,33 @@
     if (!state.busy || state.analysis) offerSample(unit,state,id);
     unit.id=id;
   }
+  // Until review finishes, show only direct dictionary evidence and whole-word
+  // pronunciations. Suggestions, definitions, examples and counts are provisional.
+  function earlyHeads(cards) {
+    const heads=[];
+    for (const card of cards) {
+      if (card.expanded) continue;
+      const indexed=card.support?.indexed.some(id=>{
+        const sense=card.senses.get(id.slice(1));
+        return sense && !sense.sameSpelling && sense.entry.defs.length===1;
+      });
+      if (!card.support?.ids.length && !card.redirects?.size && !indexed &&
+          !(card.isHeadword && !card.polysemous)) continue;
+      const reading=readingFor(card);
+      const main=new Map([...reading.main].filter(([,proofs])=>
+        proofs.some(p=>p.kind==="words" || (p.kind==="net" && p.scoped))));
+      if (!main.size) continue;
+      heads.push({card,preview:{...reading,main}});
+      if (heads.length===2) break;
+    }
+    return heads;
+  }
   function renderView(state,view) {
     const {card}=view;
     card.request=state.request;
-    card.assessing=state.busy && !state.analysis;
-    Object.assign(view,termCard(card,state.query,state.reverse));
+    Object.assign(view,termCard(card,state.query,state.reverse,view.preview));
     view.wrap.append(view.box);
+    if (view.preview) return;
     view.firstExample=fillExample(state,view,view.units[0]);
     view.more.addEventListener("toggle",()=>{
       if (!view.more.open || state.signal.aborted || view.loaded) return;
@@ -2445,15 +2515,19 @@
     const focusKey=focused?.dataset.word;
     const focusTopic=focused && document.activeElement.closest("summary")?"summary":".play";
     const initial=state.visible || 4;
-    const current=cards.slice(0,initial);
-    const count=cards.length?cards.length+" 个说法":"";
-    heading.replaceChildren(node("h2","",state.root),node("span","count",count));
+    const current=state.busy?earlyHeads(cards):cards.slice(0,initial).map(card=>({card}));
+    // A second dictionary pass need not repaint the same playable heads.
+    if (state.busy && state.views?.length===current.length && current.every(({card,preview},i)=>
+      state.views[i].card.word===card.word &&
+      [...state.views[i].preview.main.keys()].join("|")===[...preview.main.keys()].join("|"))) return;
+    heading.replaceChildren(node("h2","",state.root));
+    if (!state.busy && cards.length) heading.append(node("span","count",cards.length+" 个说法"));
     content.replaceChildren();
-    state.views=current.map((card,i)=>{
+    state.views=current.map(({card,preview},i)=>{
       const wrap=node("div","result-card"+(i===0?" primary":""));
       wrap.dataset.word=key(card.word);
       content.append(wrap);
-      return {card,wrap,query:state.query};
+      return {card,wrap,preview,query:state.query};
     });
     const views=state.views, examples=views.map(view=>renderView(state,view));
     for(const v of views) {
@@ -2462,6 +2536,10 @@
     }
     const more=byId("folded");
     more.replaceChildren();
+    if (state.busy) {
+      updateChat(state);
+      return;
+    }
     if (cards.length>current.length || state.remaining.length) {
       const moreButton=node("button","textbutton glass-action",cards.length>current.length?
         "更多说法（"+(cards.length-current.length)+"）":"查看其他词典匹配（"+state.remaining.length+"）");
@@ -2480,7 +2558,7 @@
     }
     state.loadingExamples=!!views.length;
     if (!cards.length) {
-      content.append(node("p","compare",state.busy || state.loadingRegions?"正在核对说法…":
+      content.append(node("p","compare",state.loadingRegions?"正在核对说法…":
         "没有找到符合这个语境的说法，可以换个短语再试。"));
     } else {
       Promise.allSettled([supplementReadings(views,signal),...examples]).then(()=>{
@@ -2656,7 +2734,7 @@
   window.addEventListener("panechange",()=>{stopAudio();closeTip();});
   window.addEventListener("pagehide",()=>{stopAudio();currentSearch?.abort();});
   window.addEventListener("pageshow",e=>{
-    if (e.persisted && currentSearch?.signal.aborted) run(input.value,{context:new URL(location.href).searchParams.get("context") || ""});
+    if (e.persisted && active?.signal.aborted) run(active.root,{context:active.context});
   });
   window.onLookupReady(run);
 

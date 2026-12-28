@@ -74,7 +74,7 @@
   let lookup, lastQuery, lastContext, queued;
   function send(query, force = false,context="") {
     input.value = query;
-    el("clearQuery").hidden = !input.value;
+    updateInput();
     if (lastQuery === query && lastContext===context && !force) return;
     lastQuery = query;lastContext=context;
     const args=[query,{context,interactive:force}];
@@ -111,15 +111,16 @@
     if (!method && (refresh || q !== lastQuery || context!==lastContext)) send(q, refresh, context);
   }
   function search(query) {
-    if (query.length>48 || /[|{}\[\]<>\u0000-\u001f]/.test(query.normalize("NFKC"))) {
-      send(query,true);
+    const normalized=query.normalize("NFKC").trim();
+    if (!normalized || normalized.length>48 || /[|{}\[\]<>\u0000-\u001f]/.test(normalized)) {
+      input.setAttribute("aria-invalid","true");
+      el("progress").textContent="请输入 48 个字符以内的词语或短语。";
       return;
     }
     const url = new URL(location.href);
     url.hash = "";
     url.searchParams.delete("context");
-    if (query) url.searchParams.set("q", query);
-    else url.searchParams.delete("q");
+    url.searchParams.set("q", query);
     go(url, true, true);
   }
   el("searchForm").addEventListener("submit", e => {
@@ -133,11 +134,20 @@
     e.preventDefault();
     go(new URL(a.href), true, a.hasAttribute("data-word"));
   });
-  el("clearQuery").addEventListener("click", () => { search(""); input.focus(); });
-  input.addEventListener("input", () => {
+  // Editing the draft must not navigate, reset the current lookup or discard its chat.
+  function updateInput() {
     el("clearQuery").hidden = !input.value;
-    if (!input.value && lastQuery) search("");
+    if (input.hasAttribute("aria-invalid")) {
+      input.removeAttribute("aria-invalid");
+      el("progress").textContent="";
+    }
+  }
+  el("clearQuery").addEventListener("click", () => {
+    input.value = "";
+    updateInput();
+    input.focus();
   });
+  input.addEventListener("input", updateInput);
   window.addEventListener("popstate", () => go(new URL(location.href), false));
   go(new URL(location.href), false);
 })();

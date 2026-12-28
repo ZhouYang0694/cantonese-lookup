@@ -45,13 +45,36 @@ async function dictionary() {
   assert.ok(source.includes(hook));
   // Leave the production loader intact. Pin already verified blocks in memory
   // here so a larger comparison can run without repeatedly decoding the edition.
-  const script=source.replace(hook,hook+'window.testing={ensureCore,key,lookup,mandarinOnly,getMandarin,loadDictionary,indexEntries,assemble,readingFor,rankCandidate,orderReadings,readingStrength,applyDecision,evidenceRow,queryEvidence,expandedCards,reviewCards,extraLookups,traceFor,selectCards,compareCards};')
+  const script=source.replace(hook,hook+'window.testing={ensureCore,key,lookup,mandarinOnly,getMandarin,loadDictionary,indexEntries,assemble,readingFor,rankCandidate,orderReadings,readingStrength,applyDecision,evidenceRow,queryEvidence,expandedCards,reviewCards,extraLookups,traceFor,selectCards,compareCards,learnerNote,groupCollocations};')
     .replace("blockJobs.size > 16","blockJobs.size > "+info.count);
   await runInNewContext(file("data.js").toString()+"\n"+script,context);
   const d=page.testing;
   await d.ensureCore();
   return d;
 }
+
+test("explain in Mandarin without rewriting quotes or folding unrelated senses",async()=>{
+  const {learnerNote,groupCollocations}=await dictionary();
+  assert.equal(learnerNote("泛指騎自行車，唔會用呢個講法。"),"");
+  assert.equal(learnerNote("powerbank; portable charger"),"");
+  assert.equal(learnerNote("說「我唔去」時"),"说「我唔去」时");
+  function grouped(context,senses,collocationOf="") {
+    const cards=["踩單車","踩單車返工","踏單車"].map((word,i)=>({
+      word,reviewed:true,ai:{modelOnly:i!==0,narrow:true,meaning:"骑车上班",collocationOf}
+    }));
+    const state={cards,query:"骑车",context,plan:{senses}};
+    groupCollocations(state);
+    return state.cards;
+  }
+  const simple=grouped("",[{}]);
+  assert.deepEqual(simple.map(c=>c.word),["踩單車","踏單車"]);
+  assert.equal(simple[0].collocations[0].word,"踩單車返工");
+  assert.equal(grouped("骑车上班",[{}]).length,3);
+  assert.equal(grouped("",[{},{}]).length,3);
+  assert.equal(grouped("骑车上班",[{}],"踩單車").length,3);
+  assert.equal(grouped("",[{},{}],"踩單車").length,3);
+  assert.equal(grouped("",[{}],"无关词头").length,3);
+});
 
 test("partial lookup preserves headwords, meanings, reading choices and order",async t=>{
   const d=await dictionary(), full=d.indexEntries(all);

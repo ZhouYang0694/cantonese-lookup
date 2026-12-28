@@ -72,12 +72,33 @@
     if (!state.busy || state.analysis) offerSample(unit,state,id);
     unit.id=id;
   }
+  // Until review finishes, show only direct dictionary evidence and whole-word
+  // pronunciations. Suggestions, definitions, examples and counts are provisional.
+  function earlyHeads(cards) {
+    const heads=[];
+    for (const card of cards) {
+      if (card.expanded) continue;
+      const indexed=card.support?.indexed.some(id=>{
+        const sense=card.senses.get(id.slice(1));
+        return sense && !sense.sameSpelling && sense.entry.defs.length===1;
+      });
+      if (!card.support?.ids.length && !card.redirects?.size && !indexed &&
+          !(card.isHeadword && !card.polysemous)) continue;
+      const reading=readingFor(card);
+      const main=new Map([...reading.main].filter(([,proofs])=>
+        proofs.some(p=>p.kind==="words" || (p.kind==="net" && p.scoped))));
+      if (!main.size) continue;
+      heads.push({card,preview:{...reading,main}});
+      if (heads.length===2) break;
+    }
+    return heads;
+  }
   function renderView(state,view) {
     const {card}=view;
     card.request=state.request;
-    card.assessing=state.busy && !state.analysis;
-    Object.assign(view,termCard(card,state.query,state.reverse));
+    Object.assign(view,termCard(card,state.query,state.reverse,view.preview));
     view.wrap.append(view.box);
+    if (view.preview) return;
     view.firstExample=fillExample(state,view,view.units[0]);
     view.more.addEventListener("toggle",()=>{
       if (!view.more.open || state.signal.aborted || view.loaded) return;
@@ -104,15 +125,19 @@
     const focusKey=focused?.dataset.word;
     const focusTopic=focused && document.activeElement.closest("summary")?"summary":".play";
     const initial=state.visible || 4;
-    const current=cards.slice(0,initial);
-    const count=cards.length?cards.length+" 个说法":"";
-    heading.replaceChildren(node("h2","",state.root),node("span","count",count));
+    const current=state.busy?earlyHeads(cards):cards.slice(0,initial).map(card=>({card}));
+    // A second dictionary pass need not repaint the same playable heads.
+    if (state.busy && state.views?.length===current.length && current.every(({card,preview},i)=>
+      state.views[i].card.word===card.word &&
+      [...state.views[i].preview.main.keys()].join("|")===[...preview.main.keys()].join("|"))) return;
+    heading.replaceChildren(node("h2","",state.root));
+    if (!state.busy && cards.length) heading.append(node("span","count",cards.length+" 个说法"));
     content.replaceChildren();
-    state.views=current.map((card,i)=>{
+    state.views=current.map(({card,preview},i)=>{
       const wrap=node("div","result-card"+(i===0?" primary":""));
       wrap.dataset.word=key(card.word);
       content.append(wrap);
-      return {card,wrap,query:state.query};
+      return {card,wrap,preview,query:state.query};
     });
     const views=state.views, examples=views.map(view=>renderView(state,view));
     for(const v of views) {
@@ -121,6 +146,10 @@
     }
     const more=byId("folded");
     more.replaceChildren();
+    if (state.busy) {
+      updateChat(state);
+      return;
+    }
     if (cards.length>current.length || state.remaining.length) {
       const moreButton=node("button","textbutton glass-action",cards.length>current.length?
         "更多说法（"+(cards.length-current.length)+"）":"查看其他词典匹配（"+state.remaining.length+"）");
@@ -139,7 +168,7 @@
     }
     state.loadingExamples=!!views.length;
     if (!cards.length) {
-      content.append(node("p","compare",state.busy || state.loadingRegions?"正在核对说法…":
+      content.append(node("p","compare",state.loadingRegions?"正在核对说法…":
         "没有找到符合这个语境的说法，可以换个短语再试。"));
     } else {
       Promise.allSettled([supplementReadings(views,signal),...examples]).then(()=>{
@@ -315,6 +344,6 @@
   window.addEventListener("panechange",()=>{stopAudio();closeTip();});
   window.addEventListener("pagehide",()=>{stopAudio();currentSearch?.abort();});
   window.addEventListener("pageshow",e=>{
-    if (e.persisted && currentSearch?.signal.aborted) run(input.value,{context:new URL(location.href).searchParams.get("context") || ""});
+    if (e.persisted && active?.signal.aborted) run(active.root,{context:active.context});
   });
   window.onLookupReady(run);

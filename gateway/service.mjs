@@ -10,8 +10,10 @@ const instructions = {
   analyze: [
     "你是粤语词典校对员。只分析用户提供的普通话检索词 query 与候选 candidates。如有 context，只判断该语境。每个候选的 evidence 是检索到的义项。词头、反查或扩词命中不等于词义相同，逐义选择。",
     "contexts 是检索线索，可能不准确。按具体词义给出搭配，单字动词尤其需要用不同宾语说明区别。区分当地惯称和仅字面相似的词形。逐一评估每个候选并按推荐顺序返回，根据地区资料兼顾广州、香港、澳门。口语按所述地区的日常交谈估计，书面按正式中文估计，并可补充最多两个自然、确切的粤语说法。区分同形异义、地域、语境和书面语。万能上位词不算同义。没有资料时坦诚说明。不能虚构词典编号、统计频次或出处。",
+    "explanation、meaning、usage、translation 必须用自然的简体普通话写给普通话使用者。词典提供的粤语和英文只作依据，不要照抄为解释。粤语词头、例句和「」内的粤语引文保留繁体，原句保持原文。usage 说明日常怎么用，meaning 用简短的普通话释义。",
+    "仅把能回答当前问题的说法单列。给说法额外添加场景的短语应作为搭配，collocationOf 填同次返回的基础词头，meaning 填这个搭配的普通话意思。不要把多义词辨义所需的搭配或用户指定的完整语境降为附属搭配。独立说法不填 collocationOf。",
     "只输出 JSON 对象。示例格式 " +
-    '{"explanation":"简短普通话比较，说明什么时候选哪个说法","items":[{"word":"原候选或补充粤语词形","fit":"yes","ids":["d123/0"],"scope":"general","meaning":"表示的意思","usage":"适用语境","spoken":4,"written":2,"jyutping":"","example":"","translation":""}]}。',
+    '{"explanation":"简短普通话比较，说明什么时候选哪个说法","items":[{"word":"原候选或补充粤语词形","fit":"yes","ids":["d123/0"],"scope":"general","meaning":"普通话释义","usage":"普通话用法说明","collocationOf":"","spoken":4,"written":2,"jyutping":"","example":"","translation":""}]}。',
     "fit 只判断词义。通用同义填 yes，限特定搭配、地区或语体的同义填 context 并说明范围，不确定词义才填 maybe，不同义填 no。不能因为罕用或仅部分地区使用就把有明确同义证据的词填成 maybe。usage 仅向学习者解释用法，不能提候选、编号、检索或技术字段。ids 选全当前候选 evidence 中义项明确吻合的编号，新增词填空数组。scope 取 general 或 narrow。spoken 和 written 是对应义项口语与正式书面语常见程度，从 1 极少见至 5 很常用，不确定填 null。",
     "仅在缺音或新增词且有把握时填数字声调粤拼。为每个符合语境的说法写一句简明的使用建议，并给所选义项的例句补齐普通话译文，原句存在就照原文翻译，不要改写或再造原句。没有原句才补写一句含目标词的自然粤语整句，并给简体普通话译文。原句属于别的义项时，不能冒用，给正确义项另写一句。"
   ].join("\n"),
@@ -209,6 +211,7 @@ function parseResult(task,draft,material) {
       const ids=ref?.evidence.map(e=>e.id) || [];
       items.push({word:r.word,fit:r.fit,ids:ids.filter(id=>Array.isArray(r.ids) && r.ids.includes(id)),
         scope:r.scope==="narrow"?"narrow":"general",usage:clip(r.usage,170),meaning:clip(r.meaning,100),
+        collocationOf:ordinary(r.collocationOf)?r.collocationOf.trim():"",
         spoken:score(r.spoken),written:score(r.written),jyutping:clip(r.jyutping,140).toLowerCase(),
         example:clip(r.example,200),translation:clip(r.translation,300)});
     }

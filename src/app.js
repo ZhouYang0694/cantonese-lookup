@@ -100,7 +100,7 @@
         item.append(node("span","",name),node("b","",labels[value] || "资料不足"));
         row.append(item);
       }
-    } else row.append(node("span","",card.assessing?"用法辨析中…":"常用度资料不足"));
+    } else row.append(node("span","","常用度资料不足"));
     return row;
   }
   function key(s) {
@@ -939,7 +939,7 @@
       unit.senseAliases=[...names[i]].filter(a=>a && a!==key(unit.card.word) && !names.some((set,j)=>i!==j && set.has(a)));
     }
   }
-  function termCard(card,query,index) {
+  function termCard(card,query,index,preview) {
     card.query=query;
     const box=node("article","card"),head=node("div","card-head"),identity=node("div","identity");
     const line=node("div","wordline"),name=node("h3","",card.word);
@@ -950,7 +950,6 @@
     const exampleInfo=card.exampleInfo=node("div","example-credit");
     more.append(summary,details);
     const a=card.ai;
-    if (a?.modelOnly) line.append(node("span","region","模型建议"));
     if (card.register) line.append(node("span","region",card.register));
     const spellings=new Set(card.also),sourceSenses=new Map();
     for (const {entry,idx} of card.senses.values()) {
@@ -965,10 +964,11 @@
     if (spellings.size) details.append(proofRow("其他写法",[...spellings].join("、")));
     if (card.regions.size) details.append(proofRow("地区",[...card.regions].join("、")));
     if (card.routes?.size) details.append(proofRow("检索",[...card.routes].join("、")));
-    const pronunciation=readingFor(card),readingBox=node("div","pronunciation");
+    const pronunciation=preview || readingFor(card),readingBox=node("div","pronunciation");
     const readingUpdates=[pronunciationView(card,readingBox,readingInfo)];
     identity.append(line,readingBox);
-    head.append(identity,frequencyMeters(card));
+    head.append(identity);
+    if (!preview) head.append(frequencyMeters(card));
     box.append(head);
     const best=card.ranking.best;
     const indexOnly=card.indexOnly && !card.groups.size;
@@ -986,26 +986,36 @@
     }
     const usage=a?.usage || a?.meanings?.[0];
     if (usage) box.append(node("p","meaning-line",usage));
+    for (const phrase of card.collocations || []) {
+      const line=node("p","collocation");
+      const word=node("span","",phrase.word);
+      word.lang="yue-Hant";
+      line.append(node("span","field","搭配"),word);
+      if (phrase.meaning) line.append(node("span","",phrase.meaning));
+      box.append(line);
+      details.append(proofRow("搭配","「"+phrase.word+"」由 DeepSeek 补充，未核对到独立的词典义项。"));
+    }
     const senses=node("div","definitions");
-    const units=knownExamples(card,senses,query,details,pronunciation,readingUpdates,index);
-    if (!units.length) {
-      if (!usage && glosses.size) box.append(node("p","meaning-line",glosses.keys().next().value));
+    const units=preview?[]:knownExamples(card,senses,query,details,pronunciation,readingUpdates,index);
+    if (!preview && !units.length) {
+      if (!a && glosses.size) box.append(node("p","meaning-line",glosses.keys().next().value));
       const unit=exampleUnit(box,card);
       unit.meaning=glosses.keys().next().value || usage;
       units.push(unit);
-    } else {
+    } else if (units.length) {
       units.sort((x,y)=>compareMeanings(rankExampleUnit(x),rankExampleUnit(y)));
       const first=units[0],section=first.slot.parentElement;
-      if (usage) {
+      if (a) {
         details.append(proofRow("原释义",section));
         box.append(first.slot,first.controls);
       } else box.append(section);
       if (senses.childElementCount) details.append(proofRow("其他义项",senses));
     }
     const primary=units[0];
-    if (!primary.example) primary.slot.append(node("p","meta","正在查找例句…"));
+    if (primary && !primary.example) primary.slot.append(node("p","meta","正在查找例句…"));
     const refs=node("div","sources"),sourceRow=proofRow("来源",refs);
-    details.append(proofRow("例句",exampleInfo),readingInfo,sourceRow);
+    if (!preview) details.append(proofRow("例句",exampleInfo));
+    details.append(readingInfo,sourceRow);
     function updateReadings(r=readingFor(card)) {
       for (const update of readingUpdates) update(r);
       const links=new Map([...card.sources.values(),...card.aliasRefs.values()].map(pair=>[pair[1],pair]));

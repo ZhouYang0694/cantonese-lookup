@@ -145,9 +145,24 @@
       applyDecision(card,row,null);
       if (card.reviewed) state.cards.push(card);
     }
+    groupCollocations(state);
     state.hasReviewed=state.cards.some(c=>c.reviewed);
   }
+  // Only normalise explanatory prose. Preserve Cantonese quotations and dictionary originals.
+  function learnerNote(text) {
+    if (typeof text!=="string" || !/\p{Script=Han}/u.test(text)) return "";
+    const parts=text.split(/(「[^」]*」|『[^』]*』|“[^”]*”)/u);
+    for (let i=0;i<parts.length;i+=2) {
+      // A script conversion cannot translate Cantonese. Prefer the other field if
+      // the model copied a Cantonese gloss instead of explaining the usage.
+      if (/[嘅喺唔冇啲佢哋咗嗰嘢嚟咁畀]|呢(?:個|个|種|种|度|啲)/u.test(parts[i])) return "";
+      parts[i]=transform(parts[i],data.ts);
+    }
+    return parts.join("");
+  }
   function applyDecision(card,row,sent) {
+    const meaning=learnerNote(row.meaning);
+    row={...row,meaning,usage:learnerNote(row.usage) || meaning};
     const supplied=new Set(sent?.evidence.map(s=>s.id) || []);
     const ids=row.ids.filter(id=>supplied.has(id) &&
       (id.startsWith("d")?card.senses.has(id.slice(1)):card.groups.has(id.slice(1))));
@@ -168,7 +183,8 @@
     card.reviewed=true;
     const assessment=modelOnly?"模型建议，所选用法缺少已核对的词典义项。":"DeepSeek 结合所选语境和词典义项比较用法。";
     card.ai={spoken:row.spoken,written:row.written,proposed:!sent,modelOnly,usage:row.usage,assessment,meanings,
-      reading:!readingFor(card).main.size?row.jyutping:"",example:row.example,translation:row.translation,
+      meaning,collocationOf:row.collocationOf,narrow:row.scope==="narrow" || row.fit==="context",
+      reading:!readingFor(card).main.size?row.jyutping:"",example:row.example,translation:learnerNote(row.translation),
       sourceText:sent?.example || ""};
     rankCandidate(card,decision);
     if (!card.ai.usage) card.ai.usage=row.usage;
