@@ -174,18 +174,29 @@
       state.source.disconnect();state.source=null;
     }
   }
+  function pronunciationButton(word,reading) {
+    const button=withGlass(node("button","play"));
+    button.type="button";
+    button.setAttribute("aria-pressed","false");
+    button.setAttribute("aria-label","播放「"+word+"」"+reading);
+    // Keep the accessible name out of the grid so the icon is its only item.
+    const icon=node("span","speaker-icon");
+    icon.setAttribute("aria-hidden","true");
+    button.append(icon);
+    return button;
+  }
   function stopAudio() {
     if (!playing) return;
     const old=playing;playing=null;
     releaseAudio(old);
     resumeDraw();
-    old.button.firstChild.data="播放";old.button.setAttribute("aria-label",old.button.getAttribute("aria-label").replace(/^停止/,"播放"));old.button.setAttribute("aria-pressed","false");old.message.textContent="";
+    old.button.setAttribute("aria-label",old.button.getAttribute("aria-label").replace(/^停止/,"播放"));old.button.setAttribute("aria-pressed","false");old.message.textContent="";
   }
   function startAudio(button,message,parts) {
     const same=playing?.button===button;
     stopAudio();if (same) return;
     const state={button,message};playing=state;
-    button.firstChild.data="停止";button.setAttribute("aria-label",button.getAttribute("aria-label").replace(/^播放/,"停止"));button.setAttribute("aria-pressed","true");
+    button.setAttribute("aria-label",button.getAttribute("aria-label").replace(/^播放/,"停止"));button.setAttribute("aria-pressed","true");
     // Unlock output during the click, before awaiting synthesis or a remote audio failure.
     const AudioOutput=window.AudioContext || window.webkitAudioContext;
     let ready;
@@ -248,10 +259,9 @@
       if (signal?.aborted || area.hidden) return;
       area.replaceChildren();
       if (!plan) {area.append(node("span","meta",error || "正在准备参考读音…"));return;}
-      const bar=node("div","reading"),button=withGlass(node("button","play","播放"));
+      const bar=node("div","reading");
       const label={english:"英语（英音）",mixed:"粤英分读",cantonese:"粤语估读"}[plan.kind];
-      button.type="button";button.setAttribute("aria-pressed","false");
-      button.setAttribute("aria-label","播放「"+card.word+"」"+label+" "+plan.display);
+      const button=pronunciationButton(card.word,label+" "+plan.display);
       button.addEventListener("click",()=>startAudio(button,message,plan.parts));
       const detail=node("div","");
       if (plan.kind!=="english") detail.append(node("p","meta","中文部分按词形自动注粤拼，多音字和专名需结合语境。"),
@@ -1134,10 +1144,8 @@
     return proof.kind==="list" || proof.kind==="wiki";
   }
   function readingRow(word,reading,message,{label="",insideDetails=false}={}) {
-    const bar=node("div","reading"),button=withGlass(node("button","play","播放"));
+    const bar=node("div","reading"),button=pronunciationButton(word,reading);
     if (label) bar.append(node("span","field",label));
-    button.type="button";button.setAttribute("aria-pressed","false");
-    button.setAttribute("aria-label","播放「"+word+"」"+reading);
     bar.append(node("code","",reading),button);
     // Show the primary pronunciation's evidence just once in the card notes.
     // A reading that belongs to another sense keeps its evidence next to that sense.

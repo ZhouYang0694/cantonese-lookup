@@ -739,10 +739,8 @@
     return proof.kind==="list" || proof.kind==="wiki";
   }
   function readingRow(word,reading,message,{label="",insideDetails=false}={}) {
-    const bar=node("div","reading"),button=withGlass(node("button","play","播放"));
+    const bar=node("div","reading"),button=pronunciationButton(word,reading);
     if (label) bar.append(node("span","field",label));
-    button.type="button";button.setAttribute("aria-pressed","false");
-    button.setAttribute("aria-label","播放「"+word+"」"+reading);
     bar.append(node("code","",reading),button);
     // Show the primary pronunciation's evidence just once in the card notes.
     // A reading that belongs to another sense keeps its evidence next to that sense.

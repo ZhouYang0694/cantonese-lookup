@@ -18,6 +18,17 @@ SAMPLES = ["充电宝", "看", "红萝卜"]
 STEPS = ["双语扩展", "多源检索", "合并去重", "语境辨析", "读音与例句", "生成词卡"]
 
 
+def check_audio_center(button):
+    offset = button.evaluate("""b => {
+        const icon = b.querySelector(".speaker-icon").getBoundingClientRect();
+        const circle = b.getBoundingClientRect();
+        if (!icon.width || !icon.height) return null;
+        return [(icon.left + icon.right - circle.left - circle.right) / 2,
+                (icon.top + icon.bottom - circle.top - circle.bottom) / 2];
+    }""")
+    assert offset and max(map(abs, offset)) < 0.1, f"Audio icon off center by {offset}px"
+
+
 @contextlib.contextmanager
 def preview():
     with socket.socket() as s:
@@ -329,8 +340,11 @@ def run(browser, url):
     expect(css("#trace")).to_contain_text("移动电源")
     expect(css("#trace")).to_contain_text("尿袋")
     css("#toggleTrace").click()
-    css(".primary .play").first.click()
-    expect(css(".primary .play").first).to_have_attribute("data-audio-method","hk-recordings")
+    speaker=css(".primary .play").first
+    check_audio_center(speaker)
+    speaker.click()
+    check_audio_center(speaker)
+    expect(speaker).to_have_attribute("data-audio-method","hk-recordings")
     check_glass(".primary .play")
     expect(css(".primary .translation").first).to_contain_text("充电宝")
     expect(css(".card .translation:visible")).to_have_count(3)
@@ -459,6 +473,7 @@ def run(browser, url):
     lookup("做 gym")
     expect(css(".primary h3")).to_have_text("做gym")
     mixed=css(".primary .reference-reading .play").first
+    check_audio_center(mixed)
     mixed.click()
     expect(mixed).to_have_attribute("data-audio-method","hk-recordings gb-neural",timeout=35000)
     lookup("一take過")
@@ -472,6 +487,7 @@ def run(browser, url):
         css(".primary .card-proof>summary").click()
         alternate=css(".primary .reading-credit .play").first
         expect(alternate).to_have_attribute("aria-label","播放「瞓覺覺豬」fan3 gaau4 gaau2 zyu1")
+        check_audio_center(alternate)
         alternate.click()
         expect(alternate).to_have_attribute("data-audio-method","hk-recordings")
     page.evaluate("""()=>{for(const term of ['休息','看','睡觉','充电宝']){
@@ -507,6 +523,7 @@ def run(browser, url):
         lookup("充电宝")
         settled()
         fits()
+        check_audio_center(css(".primary .play").first)
         css(".primary .card-proof>summary").click()
         check_proof(css(".primary"))
         fits()
