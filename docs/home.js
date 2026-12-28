@@ -33,14 +33,12 @@
       input.focus();
     }
   });
-  for (const id of ["toggleTrace", "showCredits"]) {
-    const control = el(id), panel = el(control.getAttribute("aria-controls"));
-    control.addEventListener("click", () => {
-      panel.hidden = !panel.hidden;
-      control.setAttribute("aria-expanded", String(!panel.hidden));
-      if (!panel.hidden && id === "showCredits") control.scrollIntoView({block:"start",behavior:reduce.matches?"instant":"smooth"});
-    });
-  }
+  const credits = el("credits"), showCredits = el("showCredits");
+  showCredits.addEventListener("click", () => {
+    credits.hidden = !credits.hidden;
+    showCredits.setAttribute("aria-expanded", String(!credits.hidden));
+    if (!credits.hidden) showCredits.scrollIntoView({block:"start",behavior:reduce.matches?"instant":"smooth"});
+  });
   // Match the catalog label's click target without activating the clear or submit button.
   for (const row of document.querySelectorAll(".section-search")) {
     row.addEventListener("click", event => {

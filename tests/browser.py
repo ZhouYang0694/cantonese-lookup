@@ -128,12 +128,12 @@ def run(browser, url):
     page = browser.new_page(viewport={"width": 1280, "height": 900}, reduced_motion="no-preference")
     page.set_default_timeout(9000)
     page.on("pageerror", lambda error: errors.append(str(error)))
-    # During dictionary hydration the last pending step can finish before
-    # analysis begins. Only a non-null trace signals a completed search.
-    page.add_init_script("""addEventListener('lookuptrace',e=>{window.traceReady=!!e.detail;});""")
+    # Observe the same sanitised, in-memory result the walkthrough receives.
+    page.add_init_script("""addEventListener('lookuptrace',e=>{window.lookupResult=e.detail;});""")
     flags = {"delay": False, "offline": False, "breakCore": False}
 
     materials=[]
+    pending_model=[]
     def respond(route):
         request = route.request
         if request.url.startswith(url):
@@ -145,6 +145,9 @@ def run(browser, url):
                 tasks.append(rel)
                 materials.append(request.post_data_json["material"])
                 assert not request.headers.get("authorization")
+                if flags.get("holdModel") and rel in ("api/expand","api/analyze"):
+                    pending_model.append(route)
+                    return
             return route.continue_()
         external.append(request.url)
         assert request.url.startswith(("https://en.wiktionary.org/", "https://api.tatoeba.org/"))
@@ -163,7 +166,7 @@ def run(browser, url):
         css("#query").fill(query)
         css("#query").press("Enter")
         expect(css(".heading h2")).to_have_text(query)
-        expect(css("#steps li")).to_have_count(6)
+        expect(css(".lookup-status")).to_be_visible()
 
     def fits():
         widths = page.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
@@ -178,11 +181,8 @@ def run(browser, url):
 
     examples = css("#methodExamples button[data-sample]")
     stages = css("#methodSteps button[data-step]")
-    progress = css("#methodProgress button")
     words = css("#methodWords button")
     format_toggle = css("#methodFormat")
-    player = css("#methodPlayer")
-    play = player.locator('[data-action="play"]')
 
     def check_glass(selector):
         # A shared surface owns one non-interactive lens, including after a rerender.
@@ -226,14 +226,11 @@ def run(browser, url):
         expect(examples).to_have_text(SAMPLES)
         expect(css("#methodPage a[data-word]")).to_have_count(1)
         expect(stages).to_have_count(len(STEPS))
-        expect(progress).to_have_count(len(STEPS))
+        expect(css("#methodPlayer,#methodSpeed,#methodProgress,.method-bridge")).to_have_count(0)
         expect(stages).to_contain_text(STEPS)
-        check_glass("#methodExamples,#methodSteps button,#methodFormat,#methodWords button,.method-controls")
-        # On mobile a stretched grid cell used to leave unused glass after 'next'.
-        assert play.evaluate("""button=>{
-          const group=button.parentElement.getBoundingClientRect(), b=button.getBoundingClientRect();
-          return Math.abs((group.left+group.right)-(b.left+b.right))<1;
-        }"""), "Playback is not centered in the control group"
+        check_glass("#methodExamples,#methodSteps button,#methodFormat,#methodWords button")
+        expect(words.first).to_have_css("font-size", "14px")
+        expect(css("#methodLog > *")).to_have_count(2)
         assert "保留原词" not in css("#methodPage").inner_text()
         for topic in ["DeepSeek","维基词典","Tatoeba"]:
             expect(css("#methodPage .method-note")).to_contain_text(topic)
@@ -262,11 +259,10 @@ def run(browser, url):
         gaps = css("#methodLog").evaluate("""el=>{
           const input=el.querySelector(".method-input");
           const last=input.querySelector("pre") || [...input.querySelectorAll("dd")].at(-1);
-          const a=input.getBoundingClientRect(), b=el.querySelector(".method-bridge").getBoundingClientRect();
-          const c=el.querySelector(".method-output").getBoundingClientRect();
-          return [b.top-a.bottom,c.top-b.bottom,last?a.bottom-last.getBoundingClientRect().bottom:0];
+          const a=input.getBoundingClientRect(), c=el.querySelector(".method-output").getBoundingClientRect();
+          return [c.top-a.bottom,last?a.bottom-last.getBoundingClientRect().bottom:0];
         }""")
-        assert all(7.5<=gap<=20.5 for gap in gaps[:2]) and gaps[2]<=12, (gaps,css("#methodLog").inner_text())
+        assert 12<=gaps[0]<=21 and gaps[1]<=12, (gaps,css("#methodLog").inner_text())
         fits()
 
     def exercise_method():
@@ -279,8 +275,9 @@ def run(browser, url):
             assert "q="+SAMPLES[idx] in unquote(css("#methodTry").get_attribute("href"))
             for step,label in enumerate(STEPS):
                 stages.nth(step).click()
-                expect(progress.nth(step)).to_have_attribute("aria-current","step")
-                expect(css("#methodLog .method-bridge")).to_contain_text(label)
+                expect(stages.nth(step)).to_have_attribute("aria-pressed","true")
+                expect(css("#methodLog small").first).to_have_text("INPUT")
+                expect(css("#methodLog small").last).to_contain_text("OUTPUT")
                 if label=="双语扩展":
                     expect(css("#methodLog .method-input")).to_contain_text(SAMPLES[idx])
                     expect(css("#methodLog .method-output dt")).to_have_text(["语境","普通话","粤语"])
@@ -302,29 +299,15 @@ def run(browser, url):
                 expect(css("#methodInspector")).to_contain_text(word.inner_text())
                 css("#methodClose").click()
                 expect(css("#methodInspector")).to_be_hidden()
-        progress.nth(2).click()
-        expect(stages.nth(2)).to_have_attribute("aria-pressed","true")
-        player.locator("[data-action=next]").click()
+        stages.nth(2).click()
+        stages.nth(2).press("ArrowRight")
+        expect(stages.nth(3)).to_be_focused()
         expect(stages.nth(3)).to_have_attribute("aria-pressed","true")
-        player.locator("[data-action=prev]").click()
+        stages.nth(3).press("ArrowLeft")
+        expect(stages.nth(2)).to_be_focused()
         expect(stages.nth(2)).to_have_attribute("aria-pressed","true")
-        speed=css("#methodSpeed")
-        initial=speed.inner_text()
-        speed.click()
-        expect(speed).not_to_have_text(initial)
-        play.click()
-        expect(play).to_have_attribute("aria-label",re.compile("暂停"))
-        expect(stages.nth(3)).to_have_attribute("aria-pressed","true",timeout=6500)
-        play.click()
-        expect(play).to_have_attribute("aria-label",re.compile("播放"))
-        player.locator("[data-action=reset]").click()
-        expect(stages.first).to_have_attribute("aria-pressed","true")
-        expect(play).to_have_attribute("aria-label",re.compile("暂停"))
         examples.first.click()
-        expect(play).not_to_have_attribute("aria-label",re.compile("暂停"))
         expect(stages.first).to_have_attribute("aria-pressed","true")
-        play.click()
-        expect(play).to_have_attribute("aria-label",re.compile("暂停"))
 
     def check_proof(card):
         proof = card.locator(".card-proof")
@@ -377,22 +360,33 @@ def run(browser, url):
     expect(css("#methodTrace")).to_be_hidden()
     exercise_method()
     css("#backToQuery").click()
-    expect(play).not_to_have_attribute("aria-label",re.compile("暂停"))
+    expect(css("#toggleTrace,#searchInfo,#steps")).to_have_count(0)
+    expect(css('a[href*="/portfolio/"]')).to_have_count(0)
+    expect(css(".brand")).to_have_attribute("href","./")
+    expect(css('.footer-nav a[href*="github.com"]')).to_have_attribute("target","_blank")
     expect(css("#homeEntry")).to_be_visible()
     assert not tasks and not external
-    print("Method · six stages, both formats, recorded card paths and playback without paid requests",flush=True)
+    print("Method · six stages, both formats, recorded card paths and manual navigation without paid requests",flush=True)
     def settled():
-        wait_until("window.traceReady")
-        expect(css("#steps [data-state=pending]")).to_have_count(0, timeout=12000)
+        expect(css("#lookupStage")).to_have_text("检索完成", timeout=12000)
+        expect(css("#resultMethod")).to_be_visible()
+        expect(css("#resultMethod")).to_have_accessible_name("本次查询原理")
+        assert page.evaluate("window.lookupResult.query") == css("#heading h2").inner_text()
         expect(css("#progress")).to_be_empty()
         expect(css("#content .result-card:empty")).to_have_count(0)
     page.locator("#query").fill("充电宝")
     page.wait_for_timeout(120)
     assert not tasks
-    flags["delay"] = True
+    flags["delay"] = flags["holdModel"] = True
     lookup("充电宝")
     expect(css(".primary h3")).to_have_text("尿袋")
     assert deferred, "Local results cannot wait for the region table"
+    expect(css("#lookupStage")).to_have_text("正在进行双语扩展…")
+    expect(css("#resultMethod")).to_be_hidden()
+    pending_model.pop().continue_()
+    expect(css("#lookupStage")).to_have_text("正在进行多源检索…")
+    expect(css("#resultMethod")).to_be_hidden()
+    assert not page.evaluate("window.lookupResult")
     blocks = sum(a.startswith("assets/parts/words-hk/") for a in assets)
     assert 0 < blocks < 6, blocks
     # Before analysis only local dictionary evidence is available.
@@ -411,8 +405,12 @@ def run(browser, url):
                   "slots":{"main":{"content":'["Hong Kong"] = {"尿袋"}'}}}]}
         req.fulfill(json={"query":{"pages":[region]}},headers={"Access-Control-Allow-Origin":"*"})
     deferred.clear()
+    expect(css("#lookupStage")).to_have_text("正在进行语境辨析…")
+    expect(css("#resultMethod")).to_be_hidden()
+    flags["holdModel"] = False
+    pending_model.pop().continue_()
     settled()
-    expect(css("#steps")).to_contain_text("1 组地区对应")
+    assert page.evaluate("window.lookupResult.analyzed")
     expect(source).to_have_attribute("open","")
     check_proof(css(".primary"))
     expect(css(".primary .meters")).to_contain_text("口语很常用")
@@ -424,11 +422,14 @@ def run(browser, url):
     assert not any(m in source.inner_text() for m in ["/100","/5","匹配分"])
     expect(source.locator('a[href*="words.hk"]').first).to_be_visible()
     source.locator("summary").first.click()
-    css("#toggleTrace").click()
-    expect(css("#steps li")).to_have_count(6)
-    expect(css("#trace")).to_contain_text("移动电源")
-    expect(css("#trace")).to_contain_text("尿袋")
-    css("#toggleTrace").click()
+    before=list(tasks)
+    css("#resultMethod").click()
+    expect(css("#methodCurrent")).to_have_attribute("aria-pressed","true")
+    expect(css("#methodLog")).to_contain_text("移动电源")
+    expect(css("#methodLog")).to_contain_text("尿袋")
+    examples.last.click()
+    css("#backToQuery").click()
+    assert tasks==before
     speaker=css(".primary .play").first
     check_audio_center(speaker)
     speaker.click()
@@ -495,6 +496,14 @@ def run(browser, url):
     expect(css(".primary h3")).to_have_text("尿袋")
     settled()
     expect(css("#enhance")).to_be_visible()
+    for width in (320,390):
+        page.set_viewport_size({"width":width,"height":800})
+        fits()
+        assert css(".result-actions").evaluate("""row=>{
+          const [label,button]=[...row.children].map(el=>el.getBoundingClientRect());
+          return label.right<button.left && Math.abs(label.top+label.bottom-button.top-button.bottom)<1;
+        }"""), "The lookup status and AI button should share a row"
+    page.set_viewport_size({"width":1280,"height":900})
     assert len(tasks)==tot, "History/share/reload may not start paid requests"
     print("AI · shared currency budget, cache, follow-up, on-demand translation, passive reload",flush=True)
 
@@ -505,7 +514,7 @@ def run(browser, url):
     expect(css("#contexts a")).to_have_text(labels)
     check_glass("#contexts a")
     expect(css(".primary h3")).to_have_text("睇")
-    expect(css("#steps")).to_contain_text("已对照")
+    assert page.evaluate("window.lookupResult.analyzed")
     expect(css("#heading")).to_contain_text("6 个说法")
     before = list(tasks)
     check_method(current=True)
@@ -538,6 +547,14 @@ def run(browser, url):
         assert materials[-1]["query"]=="看" and materials[-1]["context"]==label
         if label=="看书":
             assert "宣讀" not in css("#content").inner_text()
+            before=list(tasks)
+            css("#resultMethod").click()
+            expect(css("#methodCurrent")).to_have_attribute("aria-pressed","true")
+            expect(css("#methodQuestion")).to_contain_text(label)
+            expect(css("#methodLog .method-input dd")).to_have_text(["看",label])
+            page.go_back()
+            expect(css("#contexts [aria-current]")).to_have_text(label)
+            assert tasks==before
         if label=="看管东西":
             css("#question").fill("能举个例子吗？")
             css("#askButton").click()
@@ -616,11 +633,8 @@ def run(browser, url):
         css(".primary .card-proof>summary").click()
         check_proof(css(".primary"))
         fits()
-        if not css("#searchInfo").is_visible():
-            css("#toggleTrace").click()
-        fits()
         n=len(tasks)
-        css('#searchInfo a[href="#method"]').click()
+        css("#resultMethod").click()
         expect(css("#methodPage")).to_be_visible()
         expect(css("#methodCurrent")).to_have_attribute("aria-pressed","true")
         check_slider()
@@ -630,8 +644,7 @@ def run(browser, url):
         css("#backToQuery").click()
         expect(css(".primary .card-proof")).to_have_attribute("open","")
         assert n==len(tasks)
-        css("#toggleTrace").click()
-        expect(css("#searchInfo")).to_be_hidden()
+        expect(css("#resultMethod")).to_be_visible()
         css("#clearQuery").click()
         css("#toggleTheme").click()
         fits()
@@ -643,6 +656,8 @@ def run(browser, url):
     flags["breakCore"]=True
     page.goto(url+"?q=休息")
     expect(css("#progress")).to_contain_text("词库暂不可用")
+    expect(css("#lookupStage")).to_have_text("检索失败")
+    expect(css("#resultMethod")).to_be_hidden()
     flags["breakCore"]=False
     lookup("休息")
     expect(css(".primary h3")).to_be_visible()
@@ -674,12 +689,17 @@ def expansion_and_fallback(browser, url):
         css("#query").fill(q)
         css("#query").press("Enter")
         expect(css("#heading h2")).to_have_text(q)
-        expect(css("#steps [data-state=pending]")).to_have_count(0)
+        expect(css("#lookupStage")).to_have_text("检索完成")
     page.goto(url+"?q=随身储电器")
     expect(css("#content")).to_contain_text("没有找到")
+    css("#resultMethod").click()
+    expect(css("#methodCurrent")).to_have_attribute("aria-pressed","true")
+    expect(css("#methodQuestion")).to_contain_text("随身储电器")
+    expect(css("#methodWords button")).to_have_count(0)
+    css("#backToQuery").click()
     assert not tasks
     css("#enhance").click()
-    expect(css("#steps")).to_contain_text("已对照")
+    expect(css("#lookupStage")).to_have_text("检索完成")
     expect(css(".card h3")).to_have_text(["尿袋","充電寶","奶媽"])
     assert [t for t,_ in tasks]==["expand","analyze"]
     rows={c["word"]: c for c in tasks[-1][1]["candidates"]}
@@ -693,7 +713,7 @@ def expansion_and_fallback(browser, url):
     for context,word in [("一朵花","花"),("花钱","使錢")]:
         css("#contexts").get_by_text(context,exact=True).click()
         expect(css("#contexts [aria-current]")).to_have_text(context)
-        expect(css("#steps")).to_contain_text("已对照")
+        expect(css("#lookupStage")).to_have_text("检索完成")
         expect(css(".primary h3")).to_have_text(word)
         assert tasks[-1][1]["context"]==context
         expect(css(".primary .translation").first).to_be_visible()
@@ -739,8 +759,8 @@ def samples(browser,url):
         page.locator("#methodTry").tap()
         expect(page.locator("#query")).to_have_value(term)
         expect(page.locator(".primary h3")).to_be_visible()
-        expect(page.locator("#steps [data-state=pending]")).to_have_count(0)
-        expect(page.locator("#steps")).to_contain_text("已对照")
+        expect(page.locator("#lookupStage")).to_have_text("检索完成")
+        expect(page.locator("#resultMethod")).to_be_visible()
         expect(page.locator(".primary .translation").first).to_contain_text(example)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert page.locator(".primary mark.short-term").evaluate_all(
@@ -756,11 +776,11 @@ def samples(browser,url):
         page.locator("#clearQuery").tap()
         page.locator("#suggestions a",has_text=term).tap()
         expect(page.locator("#query")).to_have_value(term)
-        expect(page.locator("#steps")).to_contain_text("已对照")
+        expect(page.locator("#lookupStage")).to_have_text("检索完成")
     for term,example in [("睡觉","夜深了"),("看电影","电影院"),("休息","歇一会儿")]:
         page.locator("#query").fill(term)
         page.locator("#searchForm .submit").tap()
-        expect(page.locator("#steps")).to_contain_text("已对照")
+        expect(page.locator("#lookupStage")).to_have_text("检索完成")
         expect(page.locator(".card .translation").filter(has_text=example).first).to_be_visible()
     expect(page.locator("#quotaLimit")).to_have_text("¥5.00")
     page.locator("#showCredits").tap()
@@ -831,7 +851,7 @@ def published(browser, url):
             page.locator("#query").fill("看")
             page.locator("#query").press("Enter")
             expect(page.locator(".primary h3")).to_have_text("睇")
-            expect(page.locator("#steps [data-state=pending]")).to_have_count(0)
+            expect(page.locator("#lookupStage")).to_have_text("检索完成")
             expect(page.locator("#contexts a")).to_have_count(0)
             expect(page.locator(".meters .meter")).to_have_count(0)
             assert not tasks
@@ -840,10 +860,10 @@ def published(browser, url):
             assert tasks==["/api/quota"]
             if os.environ.get("SCREENSHOT"):
                 page.evaluate("document.fonts.ready")
-                expect(page.locator("#toggleTrace")).to_have_text("检索过程")
+                expect(page.locator("#lookupStage")).to_have_text("检索完成")
                 page.screenshot(path=os.environ["SCREENSHOT"], full_page=True, animations="disabled")
             page.locator("#enhance").click()
-            expect(page.locator("#steps")).to_contain_text("已对照")
+            expect(page.locator("#lookupStage")).to_have_text("检索完成")
             expect(page.locator("#enhance")).to_be_hidden()
             assert tasks==["/api/quota","/api/expand","/api/analyze"],tasks
     assert not errors,errors

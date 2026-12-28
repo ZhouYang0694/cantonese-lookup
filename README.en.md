@@ -13,7 +13,7 @@ The examples for 尿袋 and 奶媽 come from [Words.hk](https://words.hk/base/ho
 - Play the home example, 瞓覺覺豬, to hear the two different tones of 覺. Searching for 训觉觉猪 also works.
 - Press `/` to focus the search field. With AI enabled, search for 看 and choose a suggested situation, for example 看书. The options are generated at lookup time. Share the URL to repeat a lookup. The link includes the original query (`q`) and the optional selected situation (`context`).
 - Each word has its own card. The first four appear immediately. Open **依据** for the original senses, alternative readings and example credits. Whole-word readings tied to the selected sense take precedence over inferred combinations. Duplicate exports of one source count once.
-- **检索过程** shows the sources consulted. Open **查询原理** for a six-step walkthrough of the latest query or a recorded lookup of 充电宝, 看 or 红萝卜. Select a step to inspect its input and output, or select any word to trace its sources. Switching examples, playing the walkthrough and reading JSON consume no AI quota. Choose **试查** for a fresh lookup.
+- Follow the current lookup beside the results heading. When it finishes, select **本次查询原理 ↗** to see how the results were found. Click a step or use the arrow keys to inspect its inputs and outputs. Select a word to see its sources. **查询原理 ↗** also offers three recorded examples. Exploring steps, examples and JSON uses no AI quota. Choose **试查** to run a new lookup.
 - With a gateway, submitting a search or choosing a suggested term or situation starts automatic expansion and comparison. Shared links, reloads and history navigation start in dictionary mode. Choose **用 AI 辨析** to opt in from there. Follow-up questions keep the selected context.
 
 ## Sources and ranking

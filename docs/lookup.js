@@ -5,7 +5,6 @@
   const input = document.getElementById("query");
   const heading = document.getElementById("heading");
   const content = document.getElementById("content");
-  const status = document.getElementById("status");
   const progress = document.getElementById("progress");
   const wordnetUrl = "https://github.com/lmorgadodacosta/CantoneseWN";
   const mandarinUrl = "https://bond-lab.github.io/cow/";
@@ -2049,7 +2048,7 @@
         if (!applyDraft(unit,{...ans,sourceText})) throw Error("未能匹配这个义项，请再试一次。");
         state.samples.set(id,unit.example.data);
         unit.controls.replaceChildren();
-        reportExamples(state);
+        finishLookup(state);
         updateChat(state);
       } catch (err) {message.textContent="　"+err.message;button.disabled=false;}
       finally {state.edits--;resumeDraw();}
@@ -2171,26 +2170,26 @@
   });
 
   function sourceExamplesForSearch(signal) {
-    const rowsByWord=new Map(),stats={checked:0,failed:0,found:0};
+    const rowsByWord=new Map();
     async function search(unit) {
       const {card,senseAliases}=unit;
       let example;
       if (!senseAliases || senseAliases.length) {
         if (!rowsByWord.has(card.word)) {
-          rowsByWord.set(card.word,sentenceRows(card.word,signal).then(rows=>{stats.checked++;return rows;},()=>{stats.failed++;return [];}));
+          rowsByWord.set(card.word,sentenceRows(card.word,signal).catch(()=>[]));
         }
         const rows=await rowsByWord.get(card.word);
         if (signal.aborted) return;
         example=selectCorpus(rows,card,senseAliases) || await corpusBackup(card,senseAliases);
       }
       if (signal.aborted) return;
-      if (example) {setSlotExample(unit,example);stats.found++;}
+      if (example) setSlotExample(unit,example);
       else unit.slot.replaceChildren();
     }
     function find(unit) {
       if (!unit.example && !signal.aborted) return unit.sourceTask ||= search(unit);
     }
-    return {find,stats};
+    return {find};
   }
     // A sourced spelling alias for the home mascot. Only this headword uses
   // the supplementary reading; it is not a translation or a ranking rule.
@@ -2327,6 +2326,7 @@
     const submitted=state.analysis?[...state.sent.values()]:[];
     const suggestions=state.analysis?.items || [];
     const withExamples=new Set([...submitted,...suggestions].filter(r=>r.example).map(r=>key(r.word)));
+    for (const view of state.views || []) if (view.units[0]?.example) withExamples.add(key(view.card.word));
     return {query:state.root,context:state.context,senses:state.plan?.senses || [],mandarin,cantonese,
       reviewWords:submitted.map(row=>row.word),uncertain:suggestions.filter(row=>row.fit==="maybe").map(row=>row.word),
       withExamples:state.cards.filter(c=>withExamples.has(key(c.word))).map(c=>c.word),
@@ -2370,29 +2370,24 @@
       if (current===word) link.focus({preventScroll:true});
     }
   }
-  function workflow(state) {
-    const steps=byId("steps");
-    steps.replaceChildren();
-    const nodes={};
-    for (const [id,label] of [["expand","双语扩展"],["dict","词典与词网"],["wiki","地区对照"],["match","核对词义"],["ai","用法辨析"],["learn","读音与例句"]]) {
-      const li=node("li","");
-      li.append(node("span","",label),node("small","","等待中"));
-      steps.append(li);
-      nodes[id]=li;
+  const stage=byId("lookupStage"), detailLink=byId("lookupDetail");
+  // Provisional cards can finish loading while expansion or review is still in flight.
+  // Only publish the current lookup after its final visible cards have settled.
+  function finishLookup(state) {
+    if (state.signal.aborted || !state.resolved) return;
+    if (state.deferred || state.loadingExamples) {
+      if (detailLink.hidden) stage.textContent=state.deferred?"正在生成词卡…":"正在补充读音与例句…";
+      return;
     }
-    return (stage,kind,detail) => {
-      if (state.signal.aborted) return;
-      const item=nodes[stage];
-      item.dataset.state=kind;item.lastChild.textContent=detail;
-      const pending=steps.querySelector('[data-state="pending"]');
-      byId("toggleTrace").textContent=pending?"正在检索":"检索过程";
-    };
+    window.dispatchEvent(new CustomEvent("lookuptrace",{detail:traceFor(state)}));
+    if (detailLink.hidden) {
+      stage.textContent="检索完成";
+      detailLink.hidden=false;
+    }
   }
   async function regionFor(state) {
     const {query,signal}=state, k=key(query);
-    state.report("wiki","pending","联网核对中");
     let table=wikiCache.get(k);
-    const cached=!!table;
     if (!table) {
       try {
         table=await withTimeout(signal,5000,async sig=>(await regionalTables([query],sig)).get(k));
@@ -2400,22 +2395,10 @@
         wikiCache.set(k,table);
         if (wikiCache.size>100) wikiCache.delete(wikiCache.keys().next().value);
       } catch {
-        state.report("wiki","partial","在线资料暂不可用，保留本地结果");
         return [];
       }
     }
-    const groups=table?.mandarin || [];
-    state.report("wiki","done", (cached?"会话缓存 · ":"")+(groups.length?groups.length+" 组地区对应":"未收录对应地区表"));
-    return groups;
-  }
-  function reportExamples(state) {
-    const opened=state.views.filter(v=>v.units);
-    const count=opened.filter(v=>v.units[0]?.example).length;
-    const reads=opened.filter(v=>readingFor(v.card).main.size).length;
-    const busy=opened.some(v=>!v.finished);
-    const partial=opened.some(v=>v.partial);
-    state.report("learn",busy?"pending":partial?"partial":"done",
-      reads+" 张词卡有粤拼 · "+count+" 张有例句"+(busy?" · 补充中":partial?" · 部分在线来源未连通":""));
+    return table?.mandarin || [];
   }
   async function fillExample(state,view,unit) {
     const card=view.card;
@@ -2490,7 +2473,6 @@
         if (cards.length<=current.length) {
           state.showOther=true;
           cards.push(...state.remaining);state.remaining=[];
-          window.dispatchEvent(new CustomEvent("lookuptrace",{detail:traceFor(state)}));
         }
         state.visible=initial+4;
         draw(state);
@@ -2499,24 +2481,23 @@
       };
       more.append(moreButton);
     }
+    state.loadingExamples=!!views.length;
     if (!cards.length) {
       content.append(node("p","compare",state.busy || state.loadingRegions?"正在核对说法…":
         "没有找到符合这个语境的说法，可以换个短语再试。"));
-      state.report("learn","idle","暂无词条");
     } else {
-      reportExamples(state);
-      Promise.all([supplementReadings(views,signal),...examples]).then(([ok])=>{
-        for (const view of views) view.partial=!ok||state.sources.stats.failed>0;
-      }).catch(()=>{for (const v of views) v.partial=true;}).finally(()=>{
+      Promise.allSettled([supplementReadings(views,signal),...examples]).then(()=>{
         if (signal.aborted || state.views!==views) return;
-        for (const v of views) v.finished=true;
-        reportExamples(state);
+        state.loadingExamples=false;
+        finishLookup(state);
         updateChat(state);
       });
     }
+    finishLookup(state);
     updateChat(state);
   }
   function assembleResults(state) {
+    if (!state.loadingRegions && !state.analysis) stage.textContent="正在合并去重…";
     const {query,groups,hk,reverse}=state;
     state.reference=queryEvidence(query,groups,hk.value,reverse);
     state.cards=assemble(query,groups,hk.value,reverse,state.reference);
@@ -2528,12 +2509,9 @@
     AIchoices(state);
     selectCards(state,state.cards);
     if (state.showOther) {state.cards.push(...state.remaining);state.remaining=[];}
-    state.report("match","done",state.cards.length+" 个说法"+
-      (state.excluded.length?" · 已排除「"+state.excluded.join("、")+"」":""));
     const partial=hk.mode==="partial" || hk.mode==="error";
     progress.textContent=partial?"部分词库暂未载入，结果可能不完整。":"";
-    state.report("dict",partial?"partial":"done","《粤典》"+Object.keys(hk.value?.records || {}).length+
-      " 条供核对 · 词网 "+state.aligned.length+" 个义项");
+    if (!state.loadingRegions && !state.busy) stage.textContent="正在生成词卡…";
     draw(state);
   }
   async function hydrate(state) {
@@ -2545,7 +2523,6 @@
     if (state.signal.aborted) return;
     state.busy=false;
     const note=error.message || "用法辨析暂不可用。";
-    state.report("ai","partial",note);
     const offline=error.code==="preview";
     byId("aiNotice").textContent=offline?(replay?note:""):"保留词典结果。"+note;
     byId("enhance").hidden=offline || error.code==="budget";
@@ -2554,7 +2531,7 @@
   }
   async function expand(state) {
     const {request,root,context,signal}=state;
-    state.report("expand","pending","正在比较普通话和粤语说法");
+    stage.textContent="正在进行双语扩展…";
     try {
       const prior=context && plans.get(key(root))?.senses.find(s=>key(s.label)===key(context));
       const plan=prior?{senses:[prior]}:await askModel("expand",request,signal);
@@ -2564,21 +2541,17 @@
         plans.set(key(root),plan);
         updateContexts(state);
       }
-      const terms=plan.senses.map(s=>[s.label,s.mandarin.join("、") || "—",s.cantonese.join("、") || "—"].join(" · "));
-      byId("trace").replaceChildren(node("p","meta","语境 · 普通话反查 · 粤语词头"),...terms.map(t=>node("p","",t)));
-      state.report("expand","done",plan.senses.length+" 个语境"+(prior?" · 复用已选语境":""));
       return plan;
     } catch(error) {
-      if(!signal.aborted) {
-        state.report("expand","partial",error.message);
-        state.expansionFailure=error;
-      }
+      if (!signal.aborted) state.expansionFailure=error;
       return null;
+    } finally {
+      if (!signal.aborted) stage.textContent="正在进行多源检索…";
     }
   }
   async function review(state) {
     const {signal}=state;
-    state.report("ai","pending","正在核对词义与常用程度");
+    stage.textContent="正在进行语境辨析…";
     const rows=reviewCards(state,state.pool).map(card=>{
       const row=evidenceRow({card,query:state.query},true);
       if (card.contexts?.size) row.contexts=[...card.contexts];
@@ -2591,8 +2564,6 @@
     if (state.extra.length) await hydrate(state);
     if (signal.aborted) return;
     state.analysis=result;
-    state.report("ai","done","已对照 "+rows.length+" 个候选"+(state.extra.length?" · 补查「"+state.extra.join("、")+"」":""));
-    if (result.explanation) byId("trace").append(node("p","meta",result.explanation));
   }
   // Only an explicit search may start a paid task. A shared URL, navigation or
   // refresh is dictionary-only, with an optional one-click analysis button.
@@ -2618,7 +2589,8 @@
     byId("enhance").disabled=false;
     byId("enhanceLabel").textContent="用 AI 辨析";
     byId("aiNotice").textContent="";
-    for (const el of [heading,content,progress,status,byId("trace"),byId("folded"),byId("contexts")]) el.replaceChildren();
+    detailLink.hidden=true;
+    for (const el of [heading,content,progress,stage,byId("folded"),byId("contexts")]) el.replaceChildren();
     byId("contexts").hidden=true;
     window.dispatchEvent(new CustomEvent("lookuptrace",{detail:null}));
     if (!root) {active=null;return;}
@@ -2628,24 +2600,20 @@
       active=null;return;
     }
     heading.append(node("h2","",root));
-    state.report=workflow(state);
-    state.report("dict","pending","正在读取相关词条");
-    state.report("ai",busy?"idle":"done",busy?"等待候选":"当前为词典模式");
-    if (!busy) state.report("expand","done",demoQueries && !available?"这个词暂无离线模型示例，使用词典结果":"仅查本地词库和公开词表");
+    stage.textContent=busy?"正在载入词典…":"正在进行多源检索…";
     if (service && !quota && !byId("refreshQuota").disabled) refreshQuota();
     readData("entry-index").catch(()=>{});
-    const core=ensureCore();
-    // Start expansion and base retrieval together. Never put the dictionary behind AI.
-    const job=busy?core.then(()=>!signal.aborted && expand(state),()=>null):null;
-    try {await core;}
+    try {await ensureCore();}
     catch {
       if (signal.aborted) return;
-      state.report("dict","partial","词典索引未能载入");
+      stage.textContent="检索失败";
       progress.textContent="词库暂不可用，请检查连接后重新搜索。";
       state.loadingRegions=false;state.busy=false;
       return;
     }
     if (signal.aborted) return;
+    // Expansion and the original dictionary query run concurrently.
+    const job=busy?expand(state):null;
     updateContexts(state);
     const name=key(query);
     state.aligned=lookup.get(name) || [];
@@ -2676,12 +2644,14 @@
       } catch(error) {modelFailure(state,error);}
       if (!signal.aborted) assembleResults(state);
     } else if (!state.cards.length) draw(state);
-    if (!signal.aborted) window.dispatchEvent(new CustomEvent("lookuptrace",{detail:traceFor(state)}));
+    state.resolved=true;
+    finishLookup(state);
   }
   function run(query,options) {
     const job=search(query,options),state=active;
     job.catch(err=>{
       if (err.name==="AbortError" || state!==active || !state) return;
+      stage.textContent="检索失败";
       progress.textContent="部分资料未能读取，请重新查词。";
       state.loadingRegions=state.busy=false;
     });

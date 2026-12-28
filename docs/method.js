@@ -6,7 +6,6 @@
   const page=el("Page"), flow=el("Flow"), selector=el("Examples"), current=el("Current");
   const log=el("Log"), format=el("Format"), inspector=el("Inspector");
   const tabs=[...selector.querySelectorAll("button")], slider=selector.querySelector(".glass-slider");
-  const action=name=>el("Player").querySelector('[data-action="'+name+'"]');
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   const questions=[
     "向朋友借个充电宝，平时会怎么说？",
@@ -36,7 +35,7 @@
     const {query,context,senses,mandarin,cantonese,total,analyzed,reviewed,reviewWords,excluded,uncertain,cards}=d;
     const term=context || query, words=cards.map(c=>c.word), labels=senses.map(s=>s.label);
     const readings=cards.filter(c=>c.reading).length;
-    const byWord=fn=>Object.fromEntries(cards.map(c=>[c.word,fn(c)]));
+    const byWord=fn=>cards.length?Object.fromEntries(cards.map(c=>[c.word,fn(c)])):{"说法":"未找到匹配项"};
     const input=context?{"原词":query,"语境":context}:{"检索词":query};
     const terms={"原词直查":term,"普通话反查":mandarin,"粤语词头":cantonese};
     const decision={"显示说法":words,"待确认":uncertain,"排除":excluded};
@@ -97,48 +96,8 @@
   }
 
   let latest=null,records=null,activeTab,rows=[],index=0,json=false;
-  let playing=false,frame,elapsed=0,last=0,speed=1;
-  const duration=3600;
-  function updateProgress() {
-    const fraction=Math.min(1,elapsed/duration);
-    flow.style.setProperty("--progress",reduced.matches || (!playing && !elapsed)?1:fraction);
-  }
-  function updatePlay() {
-    const button=action("play");
-    button.dataset.running=String(playing);
-    button.setAttribute("aria-label",playing?"暂停":index===rows.length-1 && elapsed>=duration?"重新播放":"播放");
-  }
-  function pause() {
-    playing=false;
-    cancelAnimationFrame(frame);
-    updatePlay();
-  }
-  function tick(now) {
-    if (!playing) return;
-    elapsed+=Math.min(now-last,100)*speed;
-    last=now;
-    if (elapsed>=duration) {
-      if (index===rows.length-1) {updateProgress();pause();return;}
-      index++;
-      elapsed=0;
-      paint();
-    }
-    updateProgress();
-    frame=requestAnimationFrame(tick);
-  }
-  function play(reset=false) {
-    pause();
-    if (reset || (index===rows.length-1 && elapsed>=duration)) index=elapsed=0;
-    else if (elapsed>=duration) elapsed=0;
-    playing=true;
-    last=performance.now();
-    paint();
-    frame=requestAnimationFrame(tick);
-  }
   function jump(next) {
-    pause();
     index=Math.max(0,Math.min(next,rows.length-1));
-    elapsed=0;
     paint();
   }
   function port(name,data,suffix) {
@@ -151,24 +110,12 @@
     const row=rows[index];
     port("input",row.input);
     port("output",row.output,row.suffix);
-    log.querySelector(".method-bridge span").textContent=row.name;
     log.scrollTop=0;
     format.setAttribute("aria-pressed",String(json));
-    el("Counter").textContent=pad(index+1)+" / "+pad(rows.length);
-    el("Caption").textContent=row.name;
     el("Explanation").textContent=row.note;
     for (const [i,b] of [...el("Steps").children].entries()) {
       b.setAttribute("aria-pressed",String(i===index));
-      b.classList.toggle("past",i<index);
-      const section=el("Progress").children[i];
-      section.classList.toggle("past",i<index);
-      if (i===index) section.setAttribute("aria-current","step");
-      else section.removeAttribute("aria-current");
     }
-    action("prev").disabled=index===0;
-    action("next").disabled=index===rows.length-1;
-    updateProgress();
-    updatePlay();
   }
 
   function measure(animate=false) {
@@ -197,7 +144,6 @@
       button.setAttribute("aria-expanded","false");
       button.setAttribute("aria-controls",inspector.id);
       button.addEventListener("click",()=>{
-        pause();
         const wasOpen=button.getAttribute("aria-expanded")==="true";
         closeEvidence();
         if (!wasOpen) {
@@ -212,23 +158,18 @@
   }
   function display(data) {
     rows=stages(data);
-    const steps=el("Steps"), progress=el("Progress");
+    const steps=el("Steps");
     steps.replaceChildren();
-    progress.replaceChildren();
     rows.forEach((r,i)=>{
-      const step=node("button"),seek=node("button");
+      const step=node("button");
       step.append(node("small",pad(i+1)),node("strong",r.name),node("span",r.summary,"step-summary"),node("i"));
       step.dataset.step=i;
       step.setAttribute("aria-controls",log.id);
-      step.onclick=seek.onclick=()=>jump(i);
-      seek.setAttribute("aria-label",pad(i+1)+" "+r.name);
-      seek.title=r.name;
-      seek.append(node("i"));
+      step.onclick=()=>jump(i);
       steps.append(withGlass(step));
-      progress.append(seek);
     });
     showCards(data.cards);
-    if (activeTab===current) showTrace(data);
+    if (activeTab===current) showTrace(data.cards.length?data:null);
     flow.hidden=false;
     el("Status").textContent="";
     jump(0);
@@ -237,7 +178,6 @@
   // Loading the walkthrough is independent of the API and the lookup index.
   // The only bundled data is the three public, sanitised replay summaries.
   async function select(tab,animate=true) {
-    pause();
     activeTab=tab;
     for (const button of tabs) button.setAttribute("aria-pressed",String(button===tab));
     measure(animate);
@@ -277,35 +217,25 @@
     target.focus();
     select(target);
   });
-  format.onclick=()=>{pause();json=!json;paint();};
+  format.onclick=()=>{json=!json;paint();};
   el("Close").onclick=()=>closeEvidence(true);
-  action("prev").onclick=()=>jump(index-1);
-  action("next").onclick=()=>jump(index+1);
-  action("play").onclick=()=>playing?pause():play();
-  action("reset").onclick=()=>play(true);
-  el("Speed").onclick=()=>{
-    const speeds=[1,1.5,2,.75];
-    speed=speeds[(speeds.indexOf(speed)+1)%speeds.length];
-    el("Speed").textContent=speed+"×";
-  };
   page.addEventListener("keydown",e=>{
     if (e.altKey || e.ctrlKey || e.metaKey || selector.contains(e.target) || flow.hidden) return;
     if (e.key==="Escape" && !inspector.hidden) closeEvidence(true);
     if (["ArrowLeft","ArrowRight"].includes(e.key)) {
       e.preventDefault();
       jump(index+(e.key==="ArrowRight"?1:-1));
-      if (e.target.closest("#methodSteps,#methodProgress")) e.target.parentElement.children[index].focus();
+      if (e.target.closest("#methodSteps")) e.target.parentElement.children[index].focus();
     }
   });
   window.addEventListener("lookuptrace",({detail})=>{
-    latest=detail?.cards?.length?detail:null;
+    latest=detail;
     current.hidden=!latest;
     if (page.hidden) return;
     if (activeTab===current) select(latest?current:tabs[1],false);
     else measure();
   });
   window.addEventListener("panechange",()=>{
-    pause();
     if (page.hidden) {
       activeTab=null;
       closeEvidence();
@@ -313,8 +243,6 @@
     }
     select(latest?current:tabs[1],false);
   });
-  window.addEventListener("pagehide",pause);
-  document.addEventListener("visibilitychange",()=>{if (document.hidden) pause();});
   new ResizeObserver(()=>measure()).observe(selector);
   document.fonts.ready.then(()=>measure());
 })();

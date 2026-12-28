@@ -16,7 +16,7 @@
 </head>
 <body>
 <header class="masthead shell glass-header">
-  <a class="glass-surface brand" href="https://zhouyang0694.github.io/portfolio/" aria-label="返回周旸的作品集" title="返回作品集"><span class="brand-mark"></span></a>
+  <a class="glass-surface brand" href="./" aria-label="粤语怎么说首页" title="查词首页"><span class="brand-mark"></span></a>
   <a href="./" class="method-link glass-surface" id="backToQuery" hidden><span aria-hidden="true">←</span> 返回查词</a>
   <div class="glass-surface tools">
     <details id="aiSettings" class="settings">
@@ -91,14 +91,11 @@
     <div class="result-head">
       <div id="heading" class="heading" aria-live="polite"></div>
       <div class="result-actions">
-        <button class="textbutton trace-button glass-action" id="toggleTrace" aria-expanded="false" aria-controls="searchInfo" type="button">检索过程</button>
+        <div class="lookup-status" role="status" aria-atomic="true">
+          <span id="lookupStage"></span><span id="lookupDetail" hidden>，见<a href="#method" id="resultMethod">本次查询原理<span aria-hidden="true"> ↗</span></a></span>
+        </div>
         <button type="button" class="glass-surface enhance" id="enhance" hidden><img src="./assets/deepseek.svg" width="18" height="18" alt=""><span id="enhanceLabel">AI 辨析</span></button>
       </div>
-    </div>
-    <div id="searchInfo" hidden>
-      <ol class="steps" id="steps"></ol>
-      <div id="trace"></div><p id="status" class="meta"></p>
-      <a href="#method">查询原理 <span aria-hidden="true">↗</span></a>
     </div>
     <div id="contexts" class="suggestions" hidden></div>
     <p id="aiNotice" class="status" role="status"></p>
@@ -148,7 +145,6 @@
           </div>
           <div id="methodLog" role="region" aria-label="当前步骤的输入和输出" tabindex="0">
             <div class="method-input"><small lang="en">INPUT</small><div></div></div>
-            <div class="method-bridge"><i aria-hidden="true"></i><span></span></div>
             <div class="method-output"><small lang="en">OUTPUT</small><div></div></div>
           </div>
         </section>
@@ -159,25 +155,7 @@
         <div id="methodEvidence"></div>
       </div>
     </div>
-    <div id="methodPlayer" role="group" aria-label="流程播放控制">
-      <div class="method-controls glass-surface">
-        <button data-action="prev" aria-label="上一步"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5 10 12 19 19ZM6 5v14"/></svg></button>
-        <button class="glass-key" data-action="play" aria-label="播放">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 19 12 8 19Z"/></svg>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7ZM14 5h3v14h-3Z"/></svg>
-        </button>
-        <button data-action="next" aria-label="下一步"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 14 12 5 19ZM18 5v14"/></svg></button>
-      </div>
-      <div class="method-annotation">
-        <p><small id="methodCounter"></small><strong id="methodCaption"></strong></p>
-        <p id="methodExplanation"></p>
-      </div>
-      <div class="method-controls glass-surface">
-        <button id="methodSpeed" title="切换播放速度">1×</button>
-        <button data-action="reset" aria-label="从头播放"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 .9 7.1M4 4v6h6"/></svg></button>
-      </div>
-    </div>
-    <div id="methodProgress" role="group" aria-label="跳到指定步骤"></div>
+    <p id="methodExplanation"></p>
   </div>
   <details id="methodTrace" hidden>
     <summary id="methodTraceTitle"></summary>
@@ -190,7 +168,6 @@
 </main>
 <footer class="shell mountain-footer">
   <nav class="footer-nav" aria-label="相关链接">
-    <a href="https://zhouyang0694.github.io/portfolio/">← 返回作品集</a>
     <button type="button" class="textbutton" id="showCredits" aria-expanded="false" aria-controls="credits">数据与许可</button>
     <a href="https://github.com/ZhouYang0694/cantonese-lookup" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
   </nav>

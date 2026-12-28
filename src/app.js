@@ -5,7 +5,6 @@
   const input = document.getElementById("query");
   const heading = document.getElementById("heading");
   const content = document.getElementById("content");
-  const status = document.getElementById("status");
   const progress = document.getElementById("progress");
   const wordnetUrl = "https://github.com/lmorgadodacosta/CantoneseWN";
   const mandarinUrl = "https://bond-lab.github.io/cow/";
@@ -1141,26 +1140,26 @@
   /*__CHAT__*/
   /*__MODEL__*/
   function sourceExamplesForSearch(signal) {
-    const rowsByWord=new Map(),stats={checked:0,failed:0,found:0};
+    const rowsByWord=new Map();
     async function search(unit) {
       const {card,senseAliases}=unit;
       let example;
       if (!senseAliases || senseAliases.length) {
         if (!rowsByWord.has(card.word)) {
-          rowsByWord.set(card.word,sentenceRows(card.word,signal).then(rows=>{stats.checked++;return rows;},()=>{stats.failed++;return [];}));
+          rowsByWord.set(card.word,sentenceRows(card.word,signal).catch(()=>[]));
         }
         const rows=await rowsByWord.get(card.word);
         if (signal.aborted) return;
         example=selectCorpus(rows,card,senseAliases) || await corpusBackup(card,senseAliases);
       }
       if (signal.aborted) return;
-      if (example) {setSlotExample(unit,example);stats.found++;}
+      if (example) setSlotExample(unit,example);
       else unit.slot.replaceChildren();
     }
     function find(unit) {
       if (!unit.example && !signal.aborted) return unit.sourceTask ||= search(unit);
     }
-    return {find,stats};
+    return {find};
   }
   /*__INTENT__*/
   /*__SEARCH__*/

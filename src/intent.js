@@ -133,6 +133,7 @@
     const submitted=state.analysis?[...state.sent.values()]:[];
     const suggestions=state.analysis?.items || [];
     const withExamples=new Set([...submitted,...suggestions].filter(r=>r.example).map(r=>key(r.word)));
+    for (const view of state.views || []) if (view.units[0]?.example) withExamples.add(key(view.card.word));
     return {query:state.root,context:state.context,senses:state.plan?.senses || [],mandarin,cantonese,
       reviewWords:submitted.map(row=>row.word),uncertain:suggestions.filter(row=>row.fit==="maybe").map(row=>row.word),
       withExamples:state.cards.filter(c=>withExamples.has(key(c.word))).map(c=>c.word),

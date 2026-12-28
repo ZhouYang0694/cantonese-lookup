@@ -239,7 +239,7 @@
         if (!applyDraft(unit,{...ans,sourceText})) throw Error("未能匹配这个义项，请再试一次。");
         state.samples.set(id,unit.example.data);
         unit.controls.replaceChildren();
-        reportExamples(state);
+        finishLookup(state);
         updateChat(state);
       } catch (err) {message.textContent="　"+err.message;button.disabled=false;}
       finally {state.edits--;resumeDraw();}

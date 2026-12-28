@@ -29,7 +29,6 @@
           </div>
           <div id="methodLog" role="region" aria-label="当前步骤的输入和输出" tabindex="0">
             <div class="method-input"><small lang="en">INPUT</small><div></div></div>
-            <div class="method-bridge"><i aria-hidden="true"></i><span></span></div>
             <div class="method-output"><small lang="en">OUTPUT</small><div></div></div>
           </div>
         </section>
@@ -40,25 +39,7 @@
         <div id="methodEvidence"></div>
       </div>
     </div>
-    <div id="methodPlayer" role="group" aria-label="流程播放控制">
-      <div class="method-controls glass-surface">
-        <button data-action="prev" aria-label="上一步"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5 10 12 19 19ZM6 5v14"/></svg></button>
-        <button class="glass-key" data-action="play" aria-label="播放">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 19 12 8 19Z"/></svg>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7ZM14 5h3v14h-3Z"/></svg>
-        </button>
-        <button data-action="next" aria-label="下一步"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 14 12 5 19ZM18 5v14"/></svg></button>
-      </div>
-      <div class="method-annotation">
-        <p><small id="methodCounter"></small><strong id="methodCaption"></strong></p>
-        <p id="methodExplanation"></p>
-      </div>
-      <div class="method-controls glass-surface">
-        <button id="methodSpeed" title="切换播放速度">1×</button>
-        <button data-action="reset" aria-label="从头播放"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 .9 7.1M4 4v6h6"/></svg></button>
-      </div>
-    </div>
-    <div id="methodProgress" role="group" aria-label="跳到指定步骤"></div>
+    <p id="methodExplanation"></p>
   </div>
   <details id="methodTrace" hidden>
     <summary id="methodTraceTitle"></summary>
