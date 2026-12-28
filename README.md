@@ -53,7 +53,7 @@ node scripts/preview.mjs --demo
 | 路径 | 用途 |
 | --- | --- |
 | `src/index.html`、`src/method.html` | 查词页面与查询原理模板 |
-| `docs/glass.css`、`docs/glass.js` | 复用个人站目录和随想的玻璃控件。静态控件加 `glass-surface`，动态控件创建后调用一次 `withGlass(element)`。更新按钮文案时保留镜片节点，尺寸和间距在页面样式表里维护。 |
+| `src/glass.js`、`scripts/sync_glass.py` | 从个人站取玻璃样式、搜索框状态、镜片、高光和点击波纹，原样引入顶栏折射脚本。静态控件加 `glass-surface`，动态控件调用 `withGlass(element)`。更新文案时保留镜片节点。 |
 | `docs/method.js`、`docs/method.css` | 六步回放、播放控制、数据检查和词卡依据。本次查询通过 `lookuptrace` 事件传入，仅保留在页面内存里。 |
 | `docs/assets/method-samples.json` | 三次公开示例的实测摘要，进入示例时才加载。更新时只保留可公开的词形、用法、路径和统计，禁止放入原始请求、身份信息、聊天或例句正文。 |
 | `src/app.js`、`src/lexicon.js`、`src/search.js` | 词义核对、按需加载和查询状态 |
@@ -64,7 +64,9 @@ node scripts/preview.mjs --demo
 | `gateway/` | 公开与邀请版 Worker、D1 表结构、用量和请求校验 |
 | `scripts/`、`tests/` | 构建、词典转换、审计和回归测试 |
 
-修改模板、源码或第三方声明后，重新执行 `python3 -B scripts/build.py`。生成的 `docs/index.html`、`docs/lookup.js`、`docs/licenses/index.html` 和波形 SVG 无需手改。发布 AI 版本时构建命令还须传入[正式网关地址](gateway/README.md)。
+**同步玻璃组件。** 主站和本站分开部署。普通构建和访问只用本站已提交的资源。修改玻璃组件时，运行 `python3 -B scripts/sync_glass.py --site /path/to/personal-site`，加 `--check` 可只读比对。同步生成 `docs/glass.css`、`docs/glass.js` 和 `docs/navigation-lens.js`。主站结构变化导致同步失败时，先核对脚本取用的片段。搜索框尺寸和字号由 `docs/style.css` 维护。同步后用浏览器测试核对高光、点击波纹和顶栏滚动折射。
+
+修改模板、页面逻辑或第三方声明后，重新执行 `python3 -B scripts/build.py`。生成的 `docs/index.html`、`docs/lookup.js`、`docs/licenses/index.html` 和波形 SVG 无需手改。发布 AI 版本时构建命令还须传入[正式网关地址](gateway/README.md)。
 
 只有更新词典版次或示例录音时才需要处理大型资源。`scripts/prepare_words.py` 的文件头列出上游输入，更新词典后会自动生成词条目录。更新词库后请重新运行词典和浏览器测试，核对义项、近义关系及例句。`python3 -B scripts/lookup_assets.py` 可按当前资源重新生成分块、目录和四音节试听文件。
 

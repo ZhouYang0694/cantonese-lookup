@@ -15,9 +15,9 @@
 <link rel="stylesheet" href="./method.css">
 </head>
 <body>
-<header class="masthead shell">
+<header class="masthead shell glass-header">
   <a class="glass-surface brand" href="https://zhouyang0694.github.io/portfolio/" aria-label="返回周旸的作品集" title="返回作品集"><span class="brand-mark"></span></a>
-  <a href="./" class="method-link" id="backToQuery" hidden><span aria-hidden="true">←</span> 返回查词</a>
+  <a href="./" class="method-link glass-surface" id="backToQuery" hidden><span aria-hidden="true">←</span> 返回查词</a>
   <div class="glass-surface tools">
     <details id="aiSettings" class="settings">
       <summary id="aiSummary" aria-label="今日 DeepSeek 限额" title="今日 DeepSeek 限额"><img src="./assets/deepseek.svg" width="19" height="19" alt=""><span id="quotaLabel">限额</span></summary>
@@ -36,7 +36,7 @@
     </button>
   </div>
 </header>
-<main class="shell">
+<main class="shell" id="academic-content">
 <div id="lookupPage">
   <div class="lookup-heading">
     <h1><span>粤语怎么说</span><span lang="en">Cantonese Lookup</span></h1>
@@ -188,7 +188,7 @@
 </section>
 
 </main>
-<footer class="shell">
+<footer class="shell mountain-footer">
   <nav class="footer-nav" aria-label="相关链接">
     <a href="https://zhouyang0694.github.io/portfolio/">← 返回作品集</a>
     <button type="button" class="textbutton" id="showCredits" aria-expanded="false" aria-controls="credits">数据与许可</button>
@@ -210,6 +210,7 @@
   <p class="preview" id="previewNote" hidden>本地预览 · AI 区域使用离线示例，不会调用 DeepSeek</p>
 </footer>
 <script src="./glass.js" defer></script>
+<script src="./navigation-lens.js" defer></script>
 <script src="./method.js" defer></script>
 <script src="./home.js" defer></script>
 <script src="./data.js" defer></script>

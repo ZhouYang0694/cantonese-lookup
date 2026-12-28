@@ -41,6 +41,12 @@
       if (!panel.hidden && id === "showCredits") control.scrollIntoView({block:"start",behavior:reduce.matches?"instant":"smooth"});
     });
   }
+  // Match the catalog label's click target without activating the clear or submit button.
+  for (const row of document.querySelectorAll(".section-search")) {
+    row.addEventListener("click", event => {
+      if (!event.target.closest("button,input,textarea")) row.querySelector("input,textarea")?.focus();
+    });
+  }
   let frame;
   const waveform = el("waveform");
   function wave() {

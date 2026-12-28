@@ -15,7 +15,7 @@
 }
 [data-theme="dark"] {--mark:#91672578}
 * {box-sizing:border-box}
-html {scrollbar-gutter:stable;scroll-padding-block:24px;-webkit-text-size-adjust:100%;background:var(--page)}
+html {scrollbar-gutter:stable;scroll-padding-block:var(--header-clearance) 24px;-webkit-text-size-adjust:100%;background:var(--page)}
 body {margin:0;color:var(--ink);font:400 var(--type-body)/1.7 var(--site-font);overflow-wrap:anywhere}
 [hidden],.status:empty,.audiostatus:empty,.meta:empty,.corpus:empty {display:none!important}
 :where(main,header,footer,p):is(:lang(zh),:lang(yue)){text-spacing-trim:space-all;line-break:strict}
@@ -41,12 +41,18 @@ h2,h3 {font:520 18px/28px var(--title)}
 .meta,.audiostatus,.status,.preview {font-size:var(--type-meta);color:var(--muted)}
 .audiostatus:not(:empty),.status:not(:empty) {display:block;margin-top:12px}
 .textbutton {font-size:var(--type-control);color:var(--link);line-height:1.55}
-.masthead {height:var(--header-clearance);display:flex;gap:var(--space-5);align-items:start;padding-top:24px;position:relative;z-index:15}
+/* Stick only the controls over the page. The empty space remains click-through. */
+.masthead {height:var(--header-clearance);display:flex;gap:var(--space-5);align-items:start;padding-top:24px;position:sticky;top:0;z-index:15;pointer-events:none}
+.masthead > .glass-surface {--nav-fill:inherit;--nav-rim:inherit;pointer-events:auto}
+#backToQuery {padding-inline:12px;white-space:nowrap}
 .brand {display:grid;place-items:center;margin-right:auto;flex:none;border-radius:14px;width:44px;height:44px;color:var(--ink)}
 .brand-mark {width:30px;height:30px;display:block;background:currentColor;mask:url("./assets/dodecahedron.svg") center /contain no-repeat;-webkit-mask:url("./assets/dodecahedron.svg") center /contain no-repeat}
 .method-link,.tools {height:46px;display:flex;align-items:center;justify-content:center;font-size:var(--type-control)}
-.lookup-heading {display:flex;gap:var(--space-6)}
-.lookup-heading,.lookup-heading h1 {align-items:flex-end}
+.lookup-heading {display:flex;align-items:flex-end;justify-content:space-between;gap:var(--space-6)}
+/* Match the catalog's optical correction when the two languages share a line. */
+@media (min-width:481px) {
+  .lookup-heading h1 span:lang(en) {padding-top:.22em}
+}
 .method-link {gap:var(--space-1);color:var(--secondary);white-space:nowrap}
 #methodLink {position:relative;height:auto;line-height:1.5;color:var(--link);font-weight:500}
 #methodLink::before {content:"";position:absolute;inset:-12px 0}
@@ -88,10 +94,60 @@ h2,h3 {font:520 18px/28px var(--title)}
 .theme-toggle svg {grid-area:1/1}
 html[data-theme=dark] .moon {opacity:0;transform:rotate(60deg) scale(.5)}
 html:not([data-theme=dark]) .sun {opacity:0;transform:rotate(-60deg) scale(.5)}
+/* Local control sizes and actions. Lens optics and search states come from glass.css. */
+.glass-key {position:relative;isolation:isolate;color:var(--ink)}
+.glass-key::before {
+  content:"";position:absolute;inset:0;margin:auto;z-index:-1;
+  width:100%;aspect-ratio:1;border-radius:50%;pointer-events:none;
+  background:var(--selected);box-shadow:inset 0 1px 1.5px var(--edge-light),0 1px 1.5px var(--nav-contact);
+}
+.glass-surface:is(button,a)[aria-pressed=true],.glass-surface:is(button,a)[aria-current],
+.glass-surface:is(button,a)[aria-expanded=true] {
+  --nav-rim:color-mix(in srgb,var(--ink) 25%,transparent);
+  background-color:var(--selected);
+}
+/* Inline secondary actions share the rim without adding padding or moving their neighbours. */
+.glass-action {position:relative;isolation:isolate}
+.glass-action::before {
+  content:"";position:absolute;inset:-3px -7px;border-radius:var(--radius-pill);z-index:-1;
+  background:var(--nav-fill);box-shadow:var(--glass-shadow);opacity:0;pointer-events:none;
+}
+.glass-action:is(:active,:focus-visible,[aria-expanded=true])::before {opacity:1}
+@media(hover:hover) and (pointer:fine) {
+  button.glass-surface:enabled:hover,a.glass-surface:not(.glass-header > *):hover {
+    --nav-rim:color-mix(in srgb,var(--ink) 25%,transparent);
+  }
+  .glass-key:enabled:hover::before {background:color-mix(in srgb,var(--selected) 84%,var(--ink) 7%)}
+  .glass-action:enabled:hover::before {opacity:1}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .glass-surface,.glass-key,.glass-key::before,.glass-action::before,
+  .glass-surface button,.glass-surface summary,.glass-action {
+    transition:background-color .18s,color .2s,box-shadow .25s,opacity .2s,transform .22s var(--ease);
+  }
+  :is(button,a).glass-surface:active:not(:disabled),.glass-surface button:enabled:active,
+  .glass-surface summary:active,.glass-action:enabled:active,.sample-player:active .play-icon {transform:scale(.965)}
+}
+@supports not ((backdrop-filter:blur(9px)) or (-webkit-backdrop-filter:blur(9px))) {
+  .glass-surface,.glass-action::before {background:var(--surface)}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+  .glass-surface,.glass-action::before {
+    background:var(--surface);color:var(--ink);-webkit-backdrop-filter:none;backdrop-filter:none;
+    box-shadow:0 0 0 1px var(--secondary);
+  }
+  .nav-lens {display:none}
+  .glass-surface {--glass-shadow:0 0 0 1px var(--secondary)}
+  .glass-slider,.glass-key::before {background:var(--highlight);outline:1px solid var(--secondary)}
+  .section-search:focus-within {outline:2px solid var(--link);outline-offset:1px}
+  .glass-surface:is(button,a):is([aria-pressed=true],[aria-current],[aria-expanded=true]) {outline:1px solid currentColor}
+}
+
 #searchForm {margin-top:var(--list-gap)}
 .inputrow {display:flex;gap:8px;align-items:center;min-height:52px;padding:6px 7px 6px 20px}
 .inputrow>svg {margin-right:4px;color:var(--muted)}
 .inputrow input {flex:1;min-height:36px;font-size:16px;font-weight:400;appearance:none;outline:none}
+.inputrow input::placeholder {font:inherit}
 .inputrow input[type=search]::-webkit-search-cancel-button {display:none}
 .submit,#clearQuery {display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%}
 #clearQuery {width:30px;color:var(--secondary)}
@@ -347,7 +403,7 @@ footer.shell {margin-top:var(--section-gap);padding-block:20px 40px}
   .tools .theme-toggle {width:30px}
 }
 @media (max-width:480px) {
-  .lookup-heading {justify-content:space-between;gap:var(--space-2)}
+  .lookup-heading {gap:var(--space-2)}
   .lookup-heading h1 {row-gap:var(--space-1)}
   .lookup-heading h1 span:lang(en) {flex-basis:100%}
 }

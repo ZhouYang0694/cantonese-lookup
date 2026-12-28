@@ -49,6 +49,8 @@ For a dictionary-only preview, serve the default build with `python3 -m http.ser
 
 ## Maintenance and tests
 
+The glass styles, hover and click handlers, and header refraction ship as local assets. To refresh them, run `python3 -B scripts/sync_glass.py --site /path/to/personal-site`. Add `--check` for a read-only comparison. Keep the adapter in `src/glass.js` and local control sizes in `docs/style.css`. Ordinary builds work without the personal site checkout.
+
 The walkthrough in `docs/method.js` and `docs/method.css` uses the latest in-memory `lookuptrace` event or a public summary from `docs/assets/method-samples.json`. Keep raw requests, identifiers, chat and example text out of this file. The JSON view shows a summary of each step.
 
 The HTML templates and lookup logic live in `src/`. Query coordination, selective loading, candidate merging, per-word traces and ranking are in `search.js`, `lexicon.js`, `intent.js` and `ranking.js`. Run the lexicon and browser suites when updating the dictionary. The published `docs/` tree also holds the CSS, navigation, theme, speech engine and data files. Rebuild after changing source files or notices. Only a gateway-enabled release needs the `--api-origin` option. The [deployment guide](gateway/README.md) covers both the public and invitation builds.

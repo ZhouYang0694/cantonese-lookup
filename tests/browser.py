@@ -45,6 +45,84 @@ def preview():
         server.wait(timeout=5)
 
 
+def glass_feedback(browser, url):
+    """Measure motion and sampled content, not just the presence of a lens node."""
+    page = browser.new_page(viewport={"width":1280,"height":460}, reduced_motion="no-preference")
+    page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(url) else r.abort())
+    page.goto(url)
+    page.evaluate("document.fonts.ready")
+    search = page.locator("#searchForm .section-search")
+    gloss = search.locator(".nav-gloss")
+    brand = page.locator(".brand")
+    canvas = brand.locator("canvas")
+    expect(page.locator(".tools > .nav-lens canvas")).to_have_count(1)
+    expect(page.locator(".section-search canvas,.settings-panel canvas,.pointer-orbit")).to_have_count(0)
+    expect(page.locator("#query")).to_have_css("font-size", "16px")
+    expect(search).to_have_css("height", "52px")
+
+    def pixels():
+        return canvas.evaluate("""c => {
+          if(!c.width || !c.height) return null;
+          const data = c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+          return data.reduce((sum,value)=>sum+value,0);
+        }""")
+
+    def wait_for_rim(previous=0):
+        for _ in range(80):
+            current = pixels()
+            if current and current != previous:
+                return current
+            page.wait_for_timeout(30)
+        raise AssertionError("Header lens did not paint new pixels")
+
+    for theme in ["light", "dark"]:
+        page.emulate_media(color_scheme=theme)
+        if page.locator("html").get_attribute("data-theme") != theme:
+            page.locator("#toggleTheme").click()
+        page.mouse.move(1, 1)
+        page.evaluate("document.activeElement.blur()")
+        expect(gloss).to_have_css("opacity", "0")
+        rim = search.evaluate("el=>getComputedStyle(el).getPropertyValue('--nav-rim')")
+        search.hover(position={"x":85,"y":20})
+        expect(gloss).to_have_css("opacity", "1")
+        light = gloss.evaluate("e=>getComputedStyle(e).backgroundImage")
+        search.hover(position={"x":300,"y":20})
+        assert gloss.evaluate("e=>getComputedStyle(e).backgroundImage") != light
+        assert search.evaluate("el=>getComputedStyle(el).getPropertyValue('--nav-rim')") == rim
+        expect(page.locator(".pointer-wave")).to_have_count(0)
+        search.click(position={"x":25,"y":22})
+        expect(page.locator("#query")).to_be_focused()
+        assert search.evaluate("el=>getComputedStyle(el).getPropertyValue('--nav-rim')") != rim
+        wave = page.locator(".pointer-wave")
+        expect(wave).to_have_count(1)
+        expect(wave).to_have_css("pointer-events","none")
+        expect(wave).to_have_count(0)
+        # The same screen position must sample different pixels as the heading moves underneath.
+        before = wait_for_rim()
+        top = brand.bounding_box()["y"]
+        page.evaluate("scrollBy(0,document.querySelector('h1').getBoundingClientRect().top-17)")
+        wait_for_rim(before)
+        assert brand.bounding_box()["y"] == top
+        assert page.evaluate("document.elementFromPoint(innerWidth/2,40).closest('.masthead')===null")
+        page.locator("#aiSummary").click()
+        expect(page.locator("#refreshQuota")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(page.locator("#aiSummary")).to_be_focused()
+        page.evaluate("scrollTo(0,0)")
+        expect(page.locator(".pointer-orbit")).to_have_count(0)
+        wait_for_rim()
+    page.emulate_media(reduced_motion="reduce")
+    search.hover()
+    search.click()
+    expect(page.locator(".pointer-wave")).to_have_count(0)
+    assert gloss.evaluate("e=>getComputedStyle(e).backgroundImage") == "none"
+    page.emulate_media(forced_colors="active")
+    expect(brand.locator(".nav-lens")).to_be_hidden()
+    expect(page.locator("#query")).to_be_editable()
+    page.close()
+    print("Glass · hover, focus, click ripple, scroll refraction, themes and accessible fallbacks", flush=True)
+
+
 def run(browser, url):
     errors, assets, tasks, external, deferred = [], [], [], [], []
     page = browser.new_page(viewport={"width": 1280, "height": 900}, reduced_motion="no-preference")
@@ -125,10 +203,13 @@ def run(browser, url):
         assert entry.evaluate("""link=>{
           const title=link.previousElementSibling;
           const zh=title.firstElementChild.getBoundingClientRect(),en=title.lastElementChild.getBoundingClientRect();
-          const a=link.getBoundingClientRect();
-          // The English subtitle wraps below the Chinese title on narrow screens.
-          return a.left>Math.max(zh.right,en.right) && Math.abs(a.bottom-en.bottom)<1 &&
-            (en.top>=zh.bottom || Math.abs(en.bottom-zh.bottom)<1);
+          const a=link.getBoundingClientRect(), box=title.getBoundingClientRect();
+          const search=document.querySelector('#searchForm .section-search').getBoundingClientRect();
+          // The link stays at its original height and bottom while the bilingual title centers.
+          const aligned=en.top>=zh.bottom ? Math.abs(en.left-zh.left)<1 :
+            Math.abs((en.top+en.bottom)-(zh.top+zh.bottom))<1;
+          return aligned && a.left>Math.max(zh.right,en.right) && Math.abs(a.bottom-box.bottom)<1 &&
+            Math.abs(a.height-21)<1 && Math.abs(a.right-search.right)<1;
         }""")
         entry.hover()
         assert entry.evaluate("""link=>{
@@ -650,6 +731,7 @@ def samples(browser,url):
     expect(page.locator("#clearQuery")).to_be_visible()
     assert search.bounding_box()["height"] == empty_height, "Clear button resized search field"
     page.locator("#clearQuery").tap()
+    expect(page.locator(".pointer-wave")).to_have_count(0)
     for term,example in zip(SAMPLES,["充电宝","看球","紅蘿蔔"]):
         page.locator("#methodLink").tap()
         page.locator("#methodExamples").get_by_text(term,exact=True).tap()
@@ -778,6 +860,7 @@ if __name__ == "__main__":
             with preview() as demo:
                 expansion_and_fallback(browser, demo)
             published(browser, url)
+            glass_feedback(browser, url)
             run(browser, url)
         finally:
             browser.close()
