@@ -1,0 +1,158 @@
+/* The lookup page and its walkthrough share the site's 800px column. */
+#methodPage {
+  --sky:#0b72b7;
+  --violet:#7756b8;
+  --ice:#f0f8ff;
+  --rail:color-mix(in srgb,var(--sky) 28%,var(--surface));
+  --paper:color-mix(in srgb,var(--surface) 97%,#5381ae);
+  --panel-inset:var(--space-6);
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+html[data-theme=dark] #methodPage {
+  --sky:#8acbff;
+  --violet:#c8aaff;
+  --ice:#1d3243;
+  --paper:color-mix(in srgb,var(--page) 95%,#a4b7cc);
+}
+.method-head,.method-intro,.method-cap,.method-controls,.method-bridge,#methodWords {
+  display:flex;align-items:center;
+}
+.method-head {justify-content:space-between;gap:var(--space-4);flex-wrap:wrap}
+#methodExamples {display:flex;padding:5px;overflow:clip}
+#methodExamples button {
+  z-index:1;position:relative;flex:1 0 auto;padding-inline:var(--space-4);
+  border-radius:var(--radius-pill);font-size:var(--type-control);line-height:34px;white-space:nowrap;
+}
+#methodExamples [aria-pressed=true] {font-weight:550}
+#methodExamples [aria-pressed=false]:hover,.method-controls button:hover {color:var(--link)}
+.method-intro {gap:4px 12px;flex-wrap:wrap;margin-block:var(--list-gap) var(--space-4);font-size:var(--type-intro)}
+#methodMode {display:flex;align-items:center;gap:7px;color:var(--sky);font-size:var(--type-meta);white-space:nowrap}
+#methodMode::before {content:"";display:block;background:currentColor;width:6px;height:6px;border-radius:50%;box-shadow:0 0 0 3px var(--ice)}
+#methodTry {margin-left:auto;font-size:var(--type-control)}
+.method-board {background:var(--paper);border:var(--border);border-radius:var(--radius-panel)}
+.method-pipeline {display:grid;grid-template-columns:minmax(0,.87fr) minmax(0,1.13fr);gap:var(--space-6);padding:var(--panel-inset)}
+.method-cap {justify-content:space-between;gap:var(--space-3);height:32px;margin-bottom:var(--space-3);color:var(--secondary)}
+.method-cap h2 {font:530 var(--type-control)/1.5 var(--title)}
+#methodPage small,#methodFormat {font:var(--type-small)/1.5 var(--mono);letter-spacing:.045em}
+.method-cap small,#methodSteps small,#methodCounter {color:var(--muted);font-variant-numeric:tabular-nums}
+#methodSteps {display:grid;gap:var(--space-3)}
+#methodSteps button {
+  position:relative;display:grid;grid-template-columns:24px auto minmax(0,1fr) 8px;gap:var(--space-2);
+  min-height:var(--touch-size);align-items:center;text-align:left;padding:8px 14px;
+  background:var(--surface);border:var(--border);border-radius:10px;box-shadow:0 1px 4px #16284606;
+  transition:background .16s,border-color .16s;
+}
+#methodSteps button+button::before {content:"";position:absolute;bottom:100%;left:21px;width:1px;height:14px;background:var(--rail)}
+#methodSteps strong {font:520 var(--type-intro)/1.5 var(--title)}
+#methodSteps span {font-size:var(--type-meta);color:var(--secondary);text-align:right}
+#methodSteps i {width:8px;height:8px;border:1px solid var(--rail);border-radius:50%}
+#methodSteps button[aria-pressed=true] {border-color:var(--sky);background:var(--ice)}
+#methodSteps :is([aria-pressed=true],.past) i {background:var(--sky);border-color:var(--sky)}
+#methodSteps [aria-pressed=true] i {box-shadow:0 0 0 4px color-mix(in srgb,var(--sky) 12%,transparent)}
+@media (hover:hover) {
+  #methodSteps button:hover {border-color:var(--sky)}
+  #methodWords button:hover {background:var(--ice);color:var(--link)}
+}
+
+/* The left stack sets the desktop height. Both ports share one scroll
+   region, with intrinsic rows so a short input never leaves a vacant row. */
+.method-probe {
+  display:flex;flex-direction:column;min-height:0;min-width:0;
+  background:var(--surface);border:var(--border);border-radius:12px;box-shadow:var(--shadow);
+  padding-inline:var(--space-5);
+}
+.method-probe .method-cap {height:auto;min-height:52px;border-bottom:var(--border);margin:0}
+#methodFormat {border:var(--border);border-radius:6px;padding:4px 8px;line-height:1.5;position:relative}
+#methodFormat::after {content:"";position:absolute;inset:-6px}
+#methodFormat:hover,#methodFormat[aria-pressed=true] {color:var(--sky);background:var(--ice);border-color:var(--rail)}
+#methodLog {
+  display:grid;grid-auto-rows:max-content;align-content:start;gap:var(--space-4);
+  height:0;flex:1 1 0;overflow-y:auto;overscroll-behavior:contain;min-width:0;
+  margin-right:-12px;padding:20px 12px 20px 0;scrollbar-width:thin;scrollbar-color:var(--rail) transparent;
+}
+#methodLog:focus-visible {outline-offset:-2px}
+#methodLog small {display:block;color:var(--violet);margin-bottom:var(--space-2)}
+#methodLog .method-output small {color:var(--sky)}
+#methodLog .method-fields {font-size:var(--type-control);grid-template-columns:5em minmax(0,1fr);row-gap:8px;line-height:1.65}
+#methodLog dd {font-weight:460}
+#methodLog pre {color:var(--ink);font-size:var(--type-meta);line-height:1.55}
+.method-bridge {gap:var(--space-3);color:var(--sky);font-size:var(--type-control);font-weight:530}
+.method-bridge i {height:32px;width:2px;margin-left:10px;position:relative;border-radius:2px;background:linear-gradient(var(--violet),var(--sky))}
+.method-bridge i::after {
+  content:"";position:absolute;left:1px;top:calc(var(--progress,0) * 100%);transform:translate(-50%,-50%);
+  width:6px;height:6px;border-radius:50%;background:var(--sky);border:2px solid var(--surface);
+}
+#methodWords {flex-wrap:wrap;gap:4px 8px;border-top:var(--border);padding:12px calc(var(--panel-inset) - 4px)}
+#methodWords>span {margin-inline:4px 8px}
+#methodWords button {font:650 17px/1.35 var(--serif);min-height:36px;padding:4px 7px;border-radius:8px}
+#methodWords [aria-expanded=true] {color:var(--link);background:var(--ice);box-shadow:inset 0 0 0 1px var(--rail)}
+#methodInspector {position:relative;padding:var(--space-5) var(--panel-inset);border-top:var(--border);font-size:var(--type-control)}
+#methodInspector .method-result {border:0;padding:0}
+#methodInspector h3 {padding-right:var(--space-8)}
+#methodClose {display:grid;place-items:center;width:36px;height:36px;position:absolute;top:14px;right:12px;color:var(--muted)}
+#methodClose:hover {color:var(--ink)}
+
+#methodPlayer {display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--space-6);margin-top:var(--space-5)}
+.method-controls {gap:4px}
+.method-controls button {display:grid;place-items:center;width:36px;height:40px}
+.method-controls svg,#methodClose svg {width:18px;height:18px}
+#methodSpeed {font-size:var(--type-control);font-variant-numeric:tabular-nums;width:48px}
+.method-controls [data-action=play] {border-radius:50%;width:40px;height:40px;background:var(--ink);color:var(--page);box-shadow:var(--shadow)}
+.method-controls [data-action=play] svg {fill:currentColor;stroke:none;width:22px;height:22px}
+.method-controls [data-running=false] svg+svg,.method-controls [data-running=true] svg:first-child {display:none}
+.method-annotation {font-size:var(--type-control)}
+.method-annotation strong {margin-left:var(--space-3);font-weight:550}
+#methodExplanation {margin-top:var(--space-1);font-size:var(--type-meta);color:var(--secondary);line-height:1.65;min-height:3.3em}
+#methodProgress {display:flex;gap:5px;margin:8px 0}
+#methodProgress button {flex:1;height:32px;display:grid;align-items:center}
+#methodProgress i {display:block;height:4px;border-radius:4px;background:var(--line)}
+#methodProgress button.past i {background:var(--ink)}
+#methodProgress button[aria-current] i {background:var(--rail)}
+#methodProgress button[aria-current] i::before {
+  content:"";display:block;height:100%;border-radius:4px;background:var(--sky);width:max(10%,calc(var(--progress,0) * 100%));
+}
+#methodProgress button:hover i {background:var(--sky)}
+#methodTrace {border-top:var(--border);border-bottom:0}
+@media(max-width:840px) {
+  #methodPage {--panel-inset:var(--space-4)}
+  .method-pipeline {gap:var(--space-4)}
+  #methodSteps button {padding-inline:10px;grid-template-columns:18px auto minmax(0,1fr) 8px}
+  #methodSteps button+button::before {left:17px}
+  #methodSteps strong {font-size:var(--type-control)}
+  #methodSteps span {font-size:var(--type-small)}
+  .method-probe {padding-inline:var(--space-4)}
+  #methodExamples button {padding-inline:var(--space-3)}
+}
+@media(max-width:700px) {
+  #methodPage {--panel-inset:var(--space-3)}
+  .method-head {display:grid;grid-template-columns:minmax(0,1fr)}
+  #methodExamples button {padding:0;line-height:32px}
+  .method-intro {margin-top:var(--space-5);gap:8px 10px}
+  #methodQuestion {flex-basis:100%;order:1}
+  .method-pipeline {grid-template-columns:minmax(0,1fr)}
+  #methodSteps {gap:8px}
+  #methodSteps button {min-height:40px;padding:6px 12px}
+  #methodSteps button+button::before {left:19px;height:10px}
+  #methodSteps span {font-size:var(--type-meta)}
+  .method-stack .method-cap {margin-bottom:8px;height:24px}
+  .method-probe .method-cap {min-height:46px}
+  #methodLog {flex:none;height:clamp(232px,33svh,284px);gap:12px;padding-block:12px}
+  #methodLog .method-fields {font-size:var(--type-meta);column-gap:8px}
+  .method-bridge i {height:28px}
+  #methodWords {gap:2px 4px;padding-block:8px}
+  #methodWords button {font-size:16px;min-height:40px}
+  #methodPlayer {grid-template-columns:1fr auto;margin-top:16px;gap:12px 8px}
+  .method-annotation {grid-column:1/-1;grid-row:2}
+  .method-controls button {width:40px}
+  .method-controls {gap:8px}
+  #methodSpeed {width:48px}
+  #methodTraceTitle {font-size:var(--type-control)}
+}
+@media (max-width:380px) {
+  #methodExamples button {font-size:var(--type-meta)}
+  #methodLog .method-fields {grid-template-columns:4.5em minmax(0,1fr)}
+  #methodLog .method-input small,#methodLog .method-output small {letter-spacing:0}
+}
+@media(prefers-reduced-motion:reduce) {
+  #methodExamples .glass-slider,#methodSteps button {transition:none}
+}

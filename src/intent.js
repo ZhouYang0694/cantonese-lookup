@@ -129,8 +129,14 @@
   // Never forward example text, chat, visitor IDs, quota or raw API responses.
   function traceFor(state) {
     const frequency=["","极少用","较少用","偶尔用","较常用","很常用"];
-    return {query:state.root,context:state.context,senses:state.plan?.senses || [],
-      total:state.pool.length,reviewed:state.analysis?state.sent.size:0,excluded:state.excluded,
+    const {mandarin,cantonese}=planTerms(state);
+    const submitted=state.analysis?[...state.sent.values()]:[];
+    const suggestions=state.analysis?.items || [];
+    const withExamples=new Set([...submitted,...suggestions].filter(r=>r.example).map(r=>key(r.word)));
+    return {query:state.root,context:state.context,senses:state.plan?.senses || [],mandarin,cantonese,
+      reviewWords:submitted.map(row=>row.word),uncertain:suggestions.filter(row=>row.fit==="maybe").map(row=>row.word),
+      withExamples:state.cards.filter(c=>withExamples.has(key(c.word))).map(c=>c.word),
+      total:state.pool.length,analyzed:!!state.analysis,reviewed:submitted.length,excluded:state.excluded,
       cards:state.cards.map(c=>{
         const sources=[];
         for (const [id,s] of c.senses) if (!s.sameSpelling) sources.push("《粤典》"+id);

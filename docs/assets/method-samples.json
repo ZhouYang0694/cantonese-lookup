@@ -1,0 +1,532 @@
+[
+  {
+    "query": "充电宝",
+    "context": "",
+    "senses": [
+      {
+        "label": "便携式充电器",
+        "meaning": "可随身携带、给手机等设备补电的移动电源",
+        "mandarin": [
+          "移动电源"
+        ],
+        "cantonese": [
+          "尿袋",
+          "充電寶"
+        ]
+      }
+    ],
+    "total": 8,
+    "analyzed": true,
+    "reviewed": 8,
+    "excluded": [],
+    "cards": [
+      {
+        "word": "尿袋",
+        "reading": "niu6 doi2",
+        "usage": "香港日常口语最常用，通常指用USB线连接手机的外置充电器",
+        "labels": [
+          "便携式充电器"
+        ],
+        "paths": [
+          "《粤典》「充電寶」的近义词",
+          "普通话索引",
+          "地区词表",
+          "普通话反查「移动电源」",
+          "粤语词头「尿袋」"
+        ],
+        "sources": [
+          "《粤典》90587/0",
+          "维基词典地区词表"
+        ],
+        "frequency": "很常用",
+        "verified": true
+      },
+      {
+        "word": "充電寶",
+        "reading": "cung1 din6 bou2",
+        "usage": "广州日常说法，口语和一般书面都可用",
+        "labels": [
+          "便携式充电器"
+        ],
+        "paths": [
+          "原词直查",
+          "地区词表",
+          "粤语词头「充電寶」"
+        ],
+        "sources": [
+          "维基词典地区词表"
+        ],
+        "frequency": "较常用",
+        "verified": true
+      },
+      {
+        "word": "奶媽",
+        "reading": "naai5 maa1",
+        "usage": "广州、澳门日常口语可用，属俗称",
+        "labels": [
+          "便携式充电器"
+        ],
+        "paths": [
+          "地区词表",
+          "《粤典》「尿袋」的近义词",
+          "普通话反查「移动电源」"
+        ],
+        "sources": [
+          "《粤典》90588/0",
+          "维基词典地区词表"
+        ],
+        "frequency": "较常用",
+        "verified": true
+      },
+      {
+        "word": "隨叉",
+        "reading": "ceoi4 caa1",
+        "usage": "香港较新的口语俗称，按词形可读作「隨叉」，不如「尿袋」常用",
+        "labels": [],
+        "paths": [
+          "地区词表"
+        ],
+        "sources": [
+          "维基词典地区词表"
+        ],
+        "frequency": "偶尔用",
+        "verified": true
+      },
+      {
+        "word": "外置叉電器",
+        "reading": "ngoi6 zi3 caa1 din6 hei3",
+        "usage": "香港偏书面或正式的说法，日常口语较少这样讲",
+        "labels": [],
+        "paths": [
+          "地区词表"
+        ],
+        "sources": [
+          "维基词典地区词表"
+        ],
+        "frequency": "较少用",
+        "verified": true
+      },
+      {
+        "word": "流動叉電器",
+        "reading": "lau4 dung6 caa1 din6 hei3",
+        "usage": "香港偏书面或产品用语，口语较少用",
+        "labels": [],
+        "paths": [
+          "地区词表"
+        ],
+        "sources": [
+          "维基词典地区词表"
+        ],
+        "frequency": "较少用",
+        "verified": true
+      },
+      {
+        "word": "外置充電器",
+        "reading": "ngoi6 zi3 cung1 din6 hei3",
+        "usage": "香港较正式、书面的说法，常见于产品说明或告示",
+        "labels": [],
+        "paths": [
+          "地区词表"
+        ],
+        "sources": [
+          "维基词典地区词表"
+        ],
+        "frequency": "极少用",
+        "verified": true
+      },
+      {
+        "word": "流動充電器",
+        "reading": "lau4 dung6 cung1 din6 hei3",
+        "usage": "香港正式书面或规格说明常用，口语较少讲",
+        "labels": [],
+        "paths": [
+          "地区词表"
+        ],
+        "sources": [
+          "维基词典地区词表"
+        ],
+        "frequency": "极少用",
+        "verified": true
+      }
+    ],
+    "mandarin": [
+      "移动电源"
+    ],
+    "cantonese": [
+      "尿袋",
+      "充電寶"
+    ],
+    "reviewWords": [
+      "尿袋",
+      "充電寶",
+      "奶媽",
+      "隨叉",
+      "外置叉電器",
+      "外置充電器",
+      "流動叉電器",
+      "流動充電器"
+    ],
+    "uncertain": [],
+    "withExamples": [
+      "尿袋",
+      "充電寶",
+      "奶媽",
+      "隨叉",
+      "外置叉電器",
+      "流動叉電器",
+      "外置充電器",
+      "流動充電器"
+    ]
+  },
+  {
+    "query": "看",
+    "context": "",
+    "senses": [
+      {
+        "label": "看书",
+        "meaning": "用眼睛阅读、观看",
+        "mandarin": [
+          "看"
+        ],
+        "cantonese": [
+          "睇書",
+          "睇"
+        ]
+      },
+      {
+        "label": "看病",
+        "meaning": "到医生处诊病、就医",
+        "mandarin": [
+          "看病"
+        ],
+        "cantonese": [
+          "睇醫生",
+          "睇病"
+        ]
+      },
+      {
+        "label": "看望",
+        "meaning": "到某处探访、慰问亲友",
+        "mandarin": [
+          "看望",
+          "探望"
+        ],
+        "cantonese": [
+          "探人",
+          "探"
+        ]
+      },
+      {
+        "label": "看管",
+        "meaning": "照管、守护、监视某人某物",
+        "mandarin": [
+          "看管",
+          "看守"
+        ],
+        "cantonese": [
+          "睇住",
+          "看守"
+        ]
+      },
+      {
+        "label": "看法",
+        "meaning": "对事物的见解、判断",
+        "mandarin": [
+          "看法",
+          "见解"
+        ],
+        "cantonese": [
+          "睇法",
+          "觀點"
+        ]
+      }
+    ],
+    "total": 73,
+    "analyzed": true,
+    "reviewed": 8,
+    "excluded": [],
+    "cards": [
+      {
+        "word": "睇",
+        "reading": "tai2",
+        "usage": "日常最通用的“看”，物体、比赛、电视等都可搭配；广州、香港、澳门普遍使用。",
+        "labels": [
+          "看病",
+          "看管",
+          "看书"
+        ],
+        "paths": [
+          "《粤典》「看」的近义词",
+          "地区词表",
+          "词网同义项",
+          "普通话别名",
+          "普通话反查「看病」",
+          "普通话反查「看管」",
+          "粤语词头「睇」"
+        ],
+        "sources": [
+          "《粤典》85655/0",
+          "维基词典地区词表",
+          "词网 i32509"
+        ],
+        "frequency": "很常用",
+        "verified": true
+      },
+      {
+        "word": "探",
+        "reading": "taam3",
+        "usage": "用于看望亲友病人等，是到访、探望的意思，不表示用眼看。",
+        "labels": [
+          "看望"
+        ],
+        "paths": [
+          "词网同义项",
+          "粤语词头「探」"
+        ],
+        "sources": [
+          "《粤典》85585/0",
+          "词网 i34159"
+        ],
+        "frequency": "较常用",
+        "verified": true
+      },
+      {
+        "word": "睇住",
+        "reading": "tai2 zyu6",
+        "usage": "表示看管人或物、留神照看；提醒注意时也可用，和单纯观看不同。",
+        "labels": [
+          "看管"
+        ],
+        "paths": [
+          "粤语词头「睇住」"
+        ],
+        "sources": [
+          "《粤典》85674/0"
+        ],
+        "frequency": "较常用",
+        "verified": true
+      },
+      {
+        "word": "探訪",
+        "reading": "taam3 fong2",
+        "usage": "较书面或正式，常用于探访老人院、家庭等；“看望亲友”口语更常说“探”。",
+        "labels": [
+          "看望"
+        ],
+        "paths": [
+          "词网同义项",
+          "普通话反查「看望」"
+        ],
+        "sources": [
+          "《粤典》85589/0",
+          "词网 i34159"
+        ],
+        "frequency": "较少用",
+        "verified": true
+      },
+      {
+        "word": "睇醫生",
+        "reading": "tai2 ji1 sang1",
+        "usage": "指因病求医，不表示用眼“看医生”这个动作；身体不适时常用。",
+        "labels": [
+          "看病"
+        ],
+        "paths": [
+          "普通话反查「看病」",
+          "《粤典》「睇病」的近义词",
+          "粤语词头「睇醫生」"
+        ],
+        "sources": [
+          "《粤典》85703/0"
+        ],
+        "frequency": "很常用",
+        "verified": true
+      },
+      {
+        "word": "睇書",
+        "reading": "tai2 syu1",
+        "usage": "专用于打开书本阅读；“看”的宾语是书时选这个说法。",
+        "labels": [
+          "看书"
+        ],
+        "paths": [
+          "粤语词头「睇書」"
+        ],
+        "sources": [
+          "《粤典》114695/0"
+        ],
+        "frequency": "很常用",
+        "verified": true
+      },
+      {
+        "word": "睇法",
+        "reading": "tai2 faat3",
+        "usage": "用于表达对事情的见解，相当于普通话“看法”，不是动作“看”。",
+        "labels": [
+          "看法"
+        ],
+        "paths": [
+          "普通话反查「看法」",
+          "普通话反查「见解」",
+          "粤语词头「睇法」"
+        ],
+        "sources": [
+          "《粤典》85660/0",
+          "词网 i68073"
+        ],
+        "frequency": "较常用",
+        "verified": true
+      }
+    ],
+    "mandarin": [
+      "看病",
+      "看望",
+      "探望",
+      "看管",
+      "看守",
+      "看法",
+      "见解"
+    ],
+    "cantonese": [
+      "睇書",
+      "睇",
+      "睇醫生",
+      "睇病",
+      "探人",
+      "探",
+      "睇住",
+      "看守",
+      "睇法",
+      "觀點"
+    ],
+    "reviewWords": [
+      "睇書",
+      "睇醫生",
+      "探人",
+      "睇住",
+      "睇法",
+      "睇",
+      "探訪",
+      "探"
+    ],
+    "uncertain": [
+      "探人"
+    ],
+    "withExamples": [
+      "睇",
+      "探",
+      "睇住",
+      "探訪",
+      "睇醫生",
+      "睇書",
+      "睇法"
+    ]
+  },
+  {
+    "query": "红萝卜",
+    "context": "",
+    "senses": [
+      {
+        "label": "红萝卜",
+        "meaning": "一种橙红色根茎蔬菜，即胡萝卜，粤语常用称法",
+        "mandarin": [
+          "胡萝卜"
+        ],
+        "cantonese": [
+          "買條紅蘿蔔煲湯",
+          "紅蘿蔔"
+        ]
+      }
+    ],
+    "total": 5,
+    "analyzed": true,
+    "reviewed": 5,
+    "excluded": [
+      "菜頭",
+      "買條紅蘿蔔煲湯"
+    ],
+    "cards": [
+      {
+        "word": "紅蘿蔔",
+        "reading": "hung4 lo4 baak6",
+        "usage": "广州、香港、澳门日常最通用的说法，可指整条、切片或切块的胡萝卜。",
+        "labels": [
+          "红萝卜"
+        ],
+        "paths": [
+          "原词直查",
+          "地区词表",
+          "词网同义项",
+          "普通话别名",
+          "普通话反查「胡萝卜」",
+          "粤语词头「紅蘿蔔」"
+        ],
+        "sources": [
+          "《粤典》75968/0",
+          "维基词典地区词表",
+          "词网 i104745"
+        ],
+        "frequency": "很常用",
+        "verified": true
+      },
+      {
+        "word": "甘筍",
+        "reading": "gam1 seon2",
+        "usage": "广州、香港较常说，尤其指较细长的品种；泛指胡萝卜时也成立，但未必覆盖所有红萝卜。",
+        "labels": [
+          "红萝卜"
+        ],
+        "paths": [
+          "地区词表",
+          "词网同义项",
+          "普通话别名",
+          "普通话反查「胡萝卜」"
+        ],
+        "sources": [
+          "《粤典》72514/0",
+          "维基词典地区词表",
+          "词网 i104745"
+        ],
+        "frequency": "较常用",
+        "verified": true
+      },
+      {
+        "word": "胡蘿蔔",
+        "reading": "wu4 lo4 baak6",
+        "usage": "可用于正式中文或普通话，粤语日常口语通常说紅蘿蔔；词条义项较宽，需按“胡萝卜”理解。",
+        "labels": [
+          "红萝卜"
+        ],
+        "paths": [
+          "普通话别名",
+          "普通话反查「胡萝卜」"
+        ],
+        "sources": [
+          "《粤典》2946/0"
+        ],
+        "frequency": "极少用",
+        "verified": true
+      }
+    ],
+    "mandarin": [
+      "胡萝卜"
+    ],
+    "cantonese": [
+      "買條紅蘿蔔煲湯",
+      "紅蘿蔔"
+    ],
+    "reviewWords": [
+      "紅蘿蔔",
+      "甘筍",
+      "菜頭",
+      "買條紅蘿蔔煲湯",
+      "胡蘿蔔"
+    ],
+    "uncertain": [],
+    "withExamples": [
+      "紅蘿蔔",
+      "甘筍",
+      "胡蘿蔔"
+    ]
+  }
+]

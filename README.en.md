@@ -13,7 +13,7 @@ The examples for 尿袋 and 奶媽 come from [Words.hk](https://words.hk/base/ho
 - Play the home example, 瞓覺覺豬, to hear the two different tones of 覺. Searching for 训觉觉猪 also works.
 - Press `/` to focus the search field. With AI enabled, search for 看 and choose a suggested situation, for example 看书. The options are generated at lookup time. Share the URL to repeat a lookup. The link includes the original query (`q`) and the optional selected situation (`context`).
 - Each word has its own card. The first four appear immediately. Open **依据** for the original senses, alternative readings and example credits. Whole-word readings tied to the selected sense take precedence over inferred combinations. Duplicate exports of one source count once.
-- **检索过程** shows the sources consulted for the current query. The **查询原理** link offers three searches about everyday names, collocations and gaps in individual dictionaries. Expand the latest lookup to inspect the retrieval paths and evidence for each result. Returning to the cards preserves the current lookup.
+- **检索过程** shows the sources consulted. Open **查询原理** for a six-step walkthrough of the latest query or a recorded lookup of 充电宝, 看 or 红萝卜. Select a step to inspect its input and output, or select any word to trace its sources. Switching examples, playing the walkthrough and reading JSON consume no AI quota. Choose **试查** for a fresh lookup.
 - With a gateway, submitting a search or choosing a suggested term or situation starts automatic expansion and comparison. Shared links, reloads and history navigation start in dictionary mode. Choose **用 AI 辨析** to opt in from there. Follow-up questions keep the selected context.
 
 ## Sources and ranking
@@ -49,7 +49,9 @@ For a dictionary-only preview, serve the default build with `python3 -m http.ser
 
 ## Maintenance and tests
 
-The HTML templates and application logic live in `src/`. Query coordination, selective loading, candidate merging, per-word traces and ranking are in `search.js`, `lexicon.js`, `intent.js` and `ranking.js`. Run the lexicon and browser suites when updating the dictionary. The published `docs/` tree also holds the CSS, navigation, theme, speech engine and data files. Rebuild after changing source files or notices. Only a gateway-enabled release needs the `--api-origin` option. The [deployment guide](gateway/README.md) covers both the public and invitation builds.
+The walkthrough in `docs/method.js` and `docs/method.css` uses the latest in-memory `lookuptrace` event or a public summary from `docs/assets/method-samples.json`. Keep raw requests, identifiers, chat and example text out of this file. The JSON view shows a summary of each step.
+
+The HTML templates and lookup logic live in `src/`. Query coordination, selective loading, candidate merging, per-word traces and ranking are in `search.js`, `lexicon.js`, `intent.js` and `ranking.js`. Run the lexicon and browser suites when updating the dictionary. The published `docs/` tree also holds the CSS, navigation, theme, speech engine and data files. Rebuild after changing source files or notices. Only a gateway-enabled release needs the `--api-origin` option. The [deployment guide](gateway/README.md) covers both the public and invitation builds.
 
 `scripts/prepare_words.py` reconciles a new edition and updates its directory. `scripts/lookup_assets.py` regenerates the grouped entries, directory and home audio from the bundled resources. Routine interface changes do not require either script.
 

@@ -124,9 +124,28 @@ test("a one-hop synonym survives regional lookup and a Mandarin expansion withou
     d.selectCards(state,state.pool.slice());
     const trace=d.traceFor(state);
     assert.equal(trace.reviewed,0);
+    assert.equal(trace.analyzed,false);
+    assert.deepEqual(Array.from(trace.mandarin),plan?["移动电源"]:[]);
+    assert.equal(trace.reviewWords.length+trace.uncertain.length+trace.withExamples.length,0);
     assert.ok(trace.cards.every(c=>!c.frequency));
     if (plan) assert.equal(trace.cards.length,0,"a new alias alone is not a verified translation");
     else assert.ok(trace.cards.some(c=>c.sources.includes("《粤典》90588/0")));
+  }
+});
+
+test("public walkthroughs contain only the display fields of the three recorded searches",()=>{
+  const samples=JSON.parse(file("assets/method-samples.json"));
+  const keys=(item,names)=>assert.deepEqual(Object.keys(item).sort(),names.split(" ").sort());
+  assert.deepEqual(samples.map(s=>s.query),["充电宝","看","红萝卜"]);
+  for (const s of samples) {
+    keys(s,"query context senses total analyzed reviewed excluded cards mandarin cantonese reviewWords uncertain withExamples");
+    assert.ok(s.analyzed && s.total>=s.reviewed && s.reviewed===s.reviewWords.length);
+    assert.ok(s.withExamples.every(w=>s.cards.some(c=>c.word===w)));
+    for (const sense of s.senses) keys(sense,"label meaning mandarin cantonese");
+    for (const c of s.cards) {
+      keys(c,"word reading usage labels paths sources frequency verified");
+      assert.ok(!s.excluded.includes(c.word));
+    }
   }
 });
 

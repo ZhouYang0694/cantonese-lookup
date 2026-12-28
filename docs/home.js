@@ -41,59 +41,6 @@
       if (!panel.hidden && id === "showCredits") control.scrollIntoView({block:"start",behavior:reduce.matches?"instant":"smooth"});
     });
   }
-  // Keep only the latest search in memory. Opening the explanation never reruns it.
-  const trace = el("methodTrace"), traceBody = el("methodTraceBody");
-  function line(tag, text, style) {
-    const item = document.createElement(tag);
-    item.textContent = text;
-    if (style) item.className = style;
-    return item;
-  }
-  function field(list, label, text) {
-    if (text) list.append(line("dt", label), line("dd", text));
-  }
-  window.addEventListener("lookuptrace", ({detail}) => {
-    traceBody.replaceChildren();
-    trace.hidden = !detail?.cards?.length;
-    if (trace.hidden) {
-      trace.open = false;
-      el("methodTraceTitle").textContent = "";
-      return;
-    }
-    const {query, context, senses, total, reviewed, excluded, cards} = detail;
-    const title = context && context !== query ? query + " · " + context : query;
-    el("methodTraceTitle").textContent = "「" + title + "」的 " + cards.length + " 种说法从哪里来？";
-    const count = "共找到 " + total + " 个候选" + (reviewed ? "，提交 " + reviewed + " 个做辨析" : "");
-    traceBody.append(line("p", count + "。", "meta"));
-    for (const sense of senses) {
-      const terms = line("dl", "", "method-fields");
-      field(terms, "语境", [sense.label, sense.meaning].filter(Boolean).join(" · "));
-      field(terms, "普通话", sense.mandarin.join("、"));
-      field(terms, "粤语", sense.cantonese.join("、"));
-      traceBody.append(terms);
-    }
-    for (const card of cards) {
-      const result = line("article", "", "method-result");
-      const heading = line("h3", ""), word = line("span", card.word);
-      word.lang = "yue-Hant";
-      heading.append(word);
-      if (card.reading) {
-        const reading = line("code", card.reading);
-        reading.lang = "yue-Latn";
-        heading.append(reading);
-      }
-      if (card.frequency) heading.append(line("span", card.frequency, "meta"));
-      const fields = line("dl", "", "method-fields");
-      field(fields, "检索语境", card.labels.join("、"));
-      field(fields, "查找路径", card.paths.join("\n"));
-      field(fields, "来源", card.sources.join("、"));
-      field(fields, "词库义项", card.verified ? "有义项记录" : "暂未核对到对应词义");
-      field(fields, "用法", card.usage);
-      result.append(heading, fields);
-      traceBody.append(result);
-    }
-    if (excluded.length) traceBody.append(line("p", "本次排除的说法 · " + excluded.join("、"), "meta"));
-  });
   const shine = e => {
     const parent = e.target.closest(".glass-surface");
     if (parent && !reduce.matches && e.pointerType === "mouse")

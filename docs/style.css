@@ -204,19 +204,6 @@ details[open]>summary::after,.trace-button[aria-expanded=true]::after {transform
 .followup {margin-top:12px;padding-top:var(--entry-inset)}
 .followup form {margin-top:16px}
 #chatQuota {text-align:right}
-.method-intro {margin-block:var(--intro-gap) var(--list-gap);font-size:var(--type-intro);color:var(--secondary)}
-.method-examples {border-top:var(--border)}
-.method-examples a {display:grid;grid-template-columns:6em minmax(0,1fr) auto;align-items:center;gap:var(--space-4);padding-block:var(--space-4);border-bottom:var(--border);font-size:var(--type-intro)}
-.method-examples a:hover {text-decoration:none}
-.method-examples strong,.method-process strong {font:540 var(--type-body)/1.6 var(--title)}
-.method-examples a span:nth-child(2) {color:var(--secondary)}
-.method-examples a span:last-child {font-size:18px}
-.method-examples a:hover strong,#methodTrace summary:hover {text-decoration:underline;text-underline-offset:.24em}
-#methodPage>h2 {margin-top:var(--section-gap)}
-.method-process {counter-reset:lookup-step;list-style:none;padding:0;display:grid;gap:var(--space-4);margin-top:var(--intro-gap)}
-.method-process li {counter-increment:lookup-step;display:grid;grid-template-columns:2em 9em minmax(0,1fr);gap:var(--space-3);align-items:baseline;font-size:var(--type-intro)}
-.method-process li::before {content:counter(lookup-step,decimal-leading-zero);font-variant-numeric:tabular-nums;color:var(--muted);font-size:var(--type-meta)}
-.method-process p {color:var(--secondary)}
 .method-note {font-size:var(--type-meta);margin-block:var(--list-gap);padding-top:var(--space-4);border-top:var(--border)}
 .back-to-query {font-size:var(--type-control)}
 #methodTrace {border-bottom:var(--border);font-size:var(--type-control)}
@@ -291,9 +278,6 @@ footer.shell {margin-top:var(--section-gap);padding-block:20px 40px}
 }
 @media (max-width:560px) {
   .masthead {gap:var(--space-3)}
-  .method-examples a {grid-template-columns:3.5em minmax(0,1fr) auto;gap:var(--space-2)}
-  .method-process li {grid-template-columns:1.5em minmax(0,1fr);gap:var(--space-1) var(--space-2)}
-  .method-process p {grid-column:2}
   .tools .theme-toggle {width:34px}
   .settings summary {padding:0 7px}
   #quotaLabel {display:none}
