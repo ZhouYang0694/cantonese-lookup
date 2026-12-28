@@ -128,24 +128,19 @@
       } else row.append(body);
       area.append(row);return row;
     }
-    const line=languageLine(false),credit=node("p","meta",e.basis);
+    languageLine(false);
+    if (cn) languageLine(true);
+    const credit=node("p","meta",e.basis);
     if (e.source) credit.append(" ",external(e.source));
     if (e.translation) credit.append(" ",external(e.translation));
-    if (!cn && e.provider!=="ai") credit.append(" ",view.translationStatus || "原句未附普通话译文。");
-    if (insideNotes) area.append(credit);
-    else {
-      const contents=[credit];
-      if (cn && e.provider!=="ai" && !e.translatedByModel && modelSession()) contents.push(comparisonTranslation(view));
-      line.append(infoTip(e.provider,"例句来源 · "+exampleProviders[e.provider],...contents));
-    }
-    if (e.note) {
-      if (insideNotes) area.append(node("p","meta",e.note));
-      else line.append(infoTip("help","例句说明",node("p","",e.note)));
-    }
-    if (cn) {
-      const translation=languageLine(true);
-      if (e.translatedByModel) translation.append(infoTip("ai","译文来源 · DeepSeek",node("p","","DeepSeek 根据粤语原句补译。")));
-    }
+    if (e.translatedByModel) credit.append(" · 普通话译文由 DeepSeek 补充");
+    if (e.note) credit.append(" · "+e.note);
+    if (insideNotes) {area.append(credit);return;}
+    const entry=view.credit ||= node("div","");
+    entry.replaceChildren(credit);
+    if (cn && e.provider!=="ai" && !e.translatedByModel && modelSession(card.request)) entry.append(comparisonTranslation(view));
+    if (card.exampleInfo) card.exampleInfo.append(entry);
+    else area.append(entry);
   }
   function showExample(container,data,card,insideNotes=false) {
     (card.shownExamples ||= new Set()).add(data.text);
@@ -159,6 +154,7 @@
     return {card,sense,slot,controls};
   }
   function setSlotExample(view,example) {
+    view.example?.credit?.remove();
     view.slot.replaceChildren();
     view.example=showExample(view.slot,example,view.card);
     view.example.unit=view;

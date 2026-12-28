@@ -51,7 +51,7 @@ def render(target, internal=False, api_origin=""):
     assert template.count("<!--CHANNEL-->") == 1
     (target / "index.html").write_text(template.replace("<!--CHANNEL-->", marker), encoding="utf-8")
     app = (SOURCE / "app.js").read_text(encoding="utf-8")
-    for section in ("ranking", "model", "examples", "speech", "chat", "lexicon", "search"):
+    for section in ("ranking", "model", "examples", "speech", "chat", "lexicon", "intent", "search"):
         slot = "/*__" + section.upper() + "__*/"
         assert app.count(slot) == 1, section
         app = app.replace(slot, (SOURCE / (section + ".js")).read_text(encoding="utf-8"))

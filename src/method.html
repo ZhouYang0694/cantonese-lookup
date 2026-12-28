@@ -1,11 +1,11 @@
 <section id="methodPage" hidden aria-labelledby="methodTitle">
   <h1 id="methodTitle"><span>查询原理</span><span lang="en">How it works</span></h1>
   <div class="method-intro">
-    <p>以「充电宝」为例，点选任一步骤查看细节。</p>
+    <p>以「充电宝」为例，选中节点查看细节。</p>
     <a data-word href="?q=充电宝">查一次「充电宝」 →</a>
   </div>
   <div class="flow" role="group" aria-label="从输入到回答的查词步骤">
-    <button type="button" class="flow-node" data-step="normalize" aria-pressed="true"><b>充电宝</b><small>输入普通话</small></button>
+    <button type="button" class="flow-node" data-step="normalize" aria-pressed="true"><b>充电宝</b><small>原词检索与双语扩展</small></button>
     <svg viewBox="0 0 600 32" preserveAspectRatio="none" class="fork" aria-hidden="true"><path d="M300 1v5q0 10-10 10H110q-10 0-10 10v5M300 1v30M300 6q0 10 10 10h180q10 0 10 10v5"/></svg>
     <div class="route-row">
       <button type="button" class="flow-node" data-step="dictionary"><b>《粤典》</b><small>查词头和索引</small></button>
@@ -13,19 +13,19 @@
       <button type="button" class="flow-node" data-step="regional"><b>维基词典</b><small>核对地区用法</small></button>
     </div>
     <svg viewBox="0 0 600 32" preserveAspectRatio="none" class="fork merge" aria-hidden="true"><path d="M300 1v5q0 10-10 10H110q-10 0-10 10v5M300 1v30M300 6q0 10 10 10h180q10 0 10 10v5"/></svg>
-    <button type="button" class="flow-node" data-step="rank"><b>合并与排序</b><small>区分词义和语境</small></button>
+    <button type="button" class="flow-node" data-step="rank"><b>核对后排序</b><small>匹配词义和语境</small></button>
     <svg viewBox="0 0 600 32" preserveAspectRatio="none" class="fork" aria-hidden="true"><path d="M300 1v5q0 10-10 10H160q-10 0-10 10v5"/><path stroke-dasharray="3 4" d="M300 6q0 10 10 10h130q10 0 10 10v5"/></svg>
     <div class="route-row">
       <button type="button" class="flow-node" data-step="pronounce"><b>尿袋</b><small lang="yue-Latn">niu6 doi2</small></button>
-      <button type="button" class="flow-node" data-step="model"><b>AI 辨析与追问</b><small>按需使用</small></button>
+      <button type="button" class="flow-node" data-step="model"><b>用法与例句</b><small>可继续追问</small></button>
     </div>
   </div>
   <div id="stepDetails" aria-live="polite" aria-atomic="true">
-    <section id="normalize"><h2>整理输入</h2>
-      <p>保留输入的原文，另外生成搜索用的写法。匹配时统一繁简字、英文大小写和中英文之间的空格。「充电宝」和「充電寶」对应相同的候选，「做 gym」也能查到「做gym」。</p>
+    <section id="normalize"><h2>原词与扩展词一起查</h2>
+      <p>查「充电宝」时，词典先查原词。启用 DeepSeek 的站点还会同时扩展普通话和粤语说法，例如用「移动电源」反查，用「尿袋」查粤语词头。遇到多义词，可以选择具体情景。</p>
     </section>
     <section id="dictionary" hidden><h2>反查对应说法</h2>
-      <p>《粤典》收录粤语词头、释义、读音和原句。用普通话反查索引找到候选后，继续核对具体义项。索引包含机器辅助的对应关系，遇到疑问可以点词头旁的「典」看原始记录。</p>
+      <p>《粤典》收录粤语词头、释义、读音和原句。用普通话反查索引找到候选后，继续核对具体义项。索引包含机器辅助的对应关系，遇到疑问可以展开「查看依据」看原始记录。</p>
     </section>
     <section id="wordnet" hidden><h2>通过词义找同义词</h2>
       <p>普通话词网和香港粤语词网有一部分词共用义项编号。用同一个编号找到两边的表达，可以补充字面不同的说法。词网未收录时，仍会显示其他来源的结果。</p>
@@ -34,15 +34,15 @@
       <p>查词时联网读取维基词典的地区表，核对香港、广州和澳门等地的记录。本地结果可以先读，联网失败时保留已有证据。未标地区的词条不会被自动归到香港。</p>
     </section>
     <section id="rank" hidden><h2>为什么先显示「尿袋」</h2>
-      <p>合并同一义项的不同写法，再按词义证据排序。「尿袋」在这里指给电子设备充电的移动电源。选择 AI 辨析后还会参考语境和口语常用程度。打开词头旁的问号可查看评分依据。</p>
+      <p>合并同一义项的不同写法，再按词义证据排序。「尿袋」在这里指给电子设备充电的移动电源。常用度只用于比较语义合适的说法。词条下方保留核对依据。</p>
     </section>
     <section id="pronounce" hidden><h2>读音和例句从哪里来</h2>
-      <p>先找与当前义项相符的整词粤拼。播放时按声调拼接香港录音，缺音时用合成音。原句优先取自《粤典》，再查 Tatoeba。译文和原句分别标明来源，其他说法展开后再补充例句。</p>
+      <p>先找与当前义项相符的整词粤拼。播放时按声调拼接香港录音，缺音时用合成音。原句优先取自《粤典》，再查 Tatoeba。译文和原句分别标明来源，展开「查看依据」可核对原句和补译。</p>
     </section>
     <section id="model" hidden><h2>让 DeepSeek 帮忙辨析</h2>
-      <p>主动点「AI 辨析」才会比较口语、书面语和具体用法。模型提出的说法与词典来源分别标注，常用程度只作参考。辨析、补例句和补译每次各用一份辨析额度。追问单独计算。</p>
+      <p>主动查询时，模型按语境复核候选，辨别同形异义词，并补充常用度建议与例句。读音优先参考当前词义的整词记录。自动辨析和追问共享全站每日预算，预算不足时仍可使用词典。</p>
     </section>
   </div>
-  <p class="method-note">查词会请求维基词典和 Tatoeba 等公开资料。使用 AI 时，搜索词、必要的词条片段或追问上下文会发送至模型服务。请勿输入私人信息。</p>
+  <p class="method-note">查词会请求维基词典和 Tatoeba 等公开资料。启用 AI 的站点会在主动查词时调用 DeepSeek，搜索词、必要的词条片段或追问上下文会发送至模型服务。请勿输入私人信息。</p>
   <a class="back-to-query" href="./" id="backToQuery">← 返回查词</a>
 </section>

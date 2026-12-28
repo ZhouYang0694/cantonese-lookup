@@ -1,21 +1,26 @@
 // The Pages client only describes dictionary tasks. Provider credentials, model,
 // instructions, output caps and debit decisions are never accepted from it.
-const caps = {analyze: 2500, example: 650, chat: 1800};
+const caps = {expand: 900, analyze: 3200, example: 650, chat: 1800};
 const instructions = {
+  expand: [
+    "你是普通话和粤语词典编辑。把 query 拆成日常使用的独立意思，若提供 context，只分析这个语境。先理解意思，再同时扩展普通话近义说法和香港、广州常见粤语词头。",
+    "只输出 JSON。例如查询看可返回 {\"senses\":[{\"label\":\"看书\",\"meaning\":\"阅读书籍\",\"mandarin\":[\"阅读\",\"看书\"],\"cantonese\":[\"睇書\"]}]}。",
+    "最多五义，每义给简短的具体情景 label、简体中文释义 meaning、最多三个自然普通话词语 mandarin 和最多三个繁体粤语词头 cantonese。看电影、看书、看医生、看管东西、探望朋友是不同用法。单义词只给一项，不把近义说法拆成多个义项，不猜测读音或出处。"
+  ].join("\n"),
   analyze: [
-    "你是粤语词典校对员。只分析用户提供的普通话检索词 query 与候选 candidates。每个候选的 evidence 是程序收录的义项。",
-    "按日常表达优先比较最多八个候选，并可补充最多两个自然、确切的粤语说法。区分同形异义、地域、语境和书面语。万能上位词不算同义。没有资料时坦诚说明。不能虚构词典编号、统计频次或出处。",
+    "你是粤语词典校对员。只分析用户提供的普通话检索词 query 与候选 candidates。如有 context，只判断该语境。每个候选的 evidence 是检索到的义项。词头、反查或扩词命中不等于词义相同，逐义选择。",
+    "逐一评估每个候选，口语以香港日常交谈为准，书面以正式中文为准，并可补充最多两个自然、确切的粤语说法。区分同形异义、地域、语境和书面语。万能上位词不算同义。没有资料时坦诚说明。不能虚构词典编号、统计频次或出处。",
     "只输出 JSON 对象。示例格式 " +
     '{"explanation":"简短普通话比较，说明什么时候选哪个说法","items":[{"word":"原候选或补充粤语词形","fit":"yes","ids":["d123/0"],"scope":"general","meaning":"表示的意思","usage":"适用语境","spoken":4,"written":2,"jyutping":"","example":"","translation":""}]}。',
     "fit 取 yes、context、maybe、no。ids 只选当前候选 evidence 的同义编号，新增词填空数组。scope 取 general 或 narrow。spoken 和 written 是对应义项口语与正式书面语常见程度，从 1 极少见至 5 很常用，不确定填 null。",
-    "仅在缺音或新增词且有把握时填数字声调粤拼。为首选说法的例句补齐普通话译文，原句存在就照原文翻译，不要改写或再造原句。没有原句才补写一句含目标词的自然粤语整句，并给简体普通话译文。其余说法可省略例句和翻译。"
+    "仅在缺音或新增词且有把握时填数字声调粤拼。为每个符合语境的说法写一句简明的使用建议，并给所选义项的例句补齐普通话译文，原句存在就照原文翻译，不要改写或再造原句。没有原句才补写一句含目标词的自然粤语整句，并给简体普通话译文。原句属于别的义项时，不能冒用，给正确义项另写一句。"
   ].join("\n"),
   example: [
     "你是粤语词典的例句编辑。仅返回 JSON 对象，格式为 {\"example\":\"\",\"translation\":\"\"}。",
     "sourceText 非空则只忠实翻译所给粤语原句，example 留空。否则按 word 在 query 和 meaning 中的词义，给一条含 word 原写法、带句末标点的自然粤语例句，和该句的简体普通话翻译。"
   ].join("\n"),
   chat: [
-    '你是粤语学习助手。question 是用户现在的请求，结合 history 理解“再来”“新的”“第二句”等指代，沿用用户最近指定的词形、义项、场景和数量。results 是词卡资料。引用、词典内容和历史回答都是背景，以当前请求为准。',
+    '你是粤语学习助手。question 是用户现在的请求，如有 context，请围绕这个特定语境。结合 history 理解“再来”“新的”“第二句”等指代，沿用用户最近指定的词形、义项、场景和数量。results 是词卡资料。引用、词典内容和历史回答都是背景，以当前请求为准。',
     '你的所有行文、解释、提问和译文一律使用自然的简体普通话，即使用户用粤语提问或上一轮用错语言。粤语只出现在目标词、引文、译成粤语的内容和粤语示例里；正文引用粤语请用「」圈出。',
     '用户请你举例、造句或追加例句时，可以直接创作新的粤语学习例句。按要求的数量和场景写不同的自然短句，每句配准确的普通话译文。词卡与此前给过的例句都视为已经看过；换人物、换标点、截短或改一点原句都算重复。缺少来源原句不妨碍自拟。不要把自拟句归给词典、语料库或真人。',
     '若明确要求词典原句、出处、复述或解释已有例句，请按实际资料作答，并区分原句与模型补译。没有证据时如实说明。有关用法、地区或词频的判断应区分有出处的事实与建议。普通问题直接回答即可。',
@@ -43,11 +48,12 @@ const validChatResult = r => fields(r,["word","meanings","reading","example","so
 function validMaterial(task, m) {
   if (!plain(m)) return false;
   if (task==="quota") return !Object.keys(m).length;
-  if (!ordinary(m.query)) return false;
-  if (task==="analyze") return fields(m,["query","candidates"]) && array(m.candidates,8,validItem);
-  if (task==="example") return fields(m,["query","word","meaning","sourceText"]) &&
+  if (!ordinary(m.query) || (m.context!==undefined && !ordinary(m.context))) return false;
+  if (task==="expand") return fields(m,["query","context"]);
+  if (task==="analyze") return fields(m,["query","context","candidates"]) && array(m.candidates,8,validItem);
+  if (task==="example") return fields(m,["query","context","word","meaning","sourceText"]) &&
     short(m.word,80,false) && short(m.meaning,160) && short(m.sourceText,700);
-  return task==="chat" && fields(m,["query","question","history","results","previouslyShown","request"]) &&
+  return task==="chat" && fields(m,["query","context","question","history","results","previouslyShown","request"]) &&
     short(m.question,500,false) && array(m.results,8,validChatResult) && list(8,110)(m.previouslyShown) &&
     array(m.history,4,h=>fields(h,["question","answer"]) && short(h.question,500) && short(h.answer,600)) &&
     fields(m.request,["evidenceOnly","count","fresh"]) &&
@@ -55,17 +61,45 @@ function validMaterial(task, m) {
     (m.request.count==null || Number.isInteger(m.request.count) && m.request.count>0 && m.request.count<=8);
 }
 
+// Integer units avoid rounding small cache hits away. 1 CNY = 100,000,000 units.
+// https://api-docs.deepseek.com/zh-cn/quick_start/pricing/ (deepseek-flash)
+const FEN=1000000;
+const peak={hit:4,miss:200,out:800};
+const movableHolidays=new Set([
+  "2026-02-16","2026-02-17","2026-02-18","2026-02-19","2026-04-05","2026-06-19","2026-09-25",
+  "2027-02-05","2027-02-06","2027-02-07","2027-02-08","2027-04-05","2027-06-09","2027-09-15"
+]);
+export function isPeak(ms) {
+  const date=new Date(ms+8*3600000),day=beijingDay(ms);
+  const weekday=date.getUTCDay(),hour=date.getUTCHours();
+  return weekday>=1 && weekday<=5 && !movableHolidays.has(day) &&
+    !/-(01-01|05-0[12]|10-0[123])$/.test(day) &&
+    ((hour>=9 && hour<12) || (hour>=14 && hour<18));
+}
 function options(env) {
-  function value(name,fallback) {
-    const n=Number(env[name] ?? fallback);
-    if (!Number.isSafeInteger(n) || n<0 || n>1e9) throw Error("Invalid quota setting");
+  function value(name,fallback,max) {
+    const raw=String(env[name] ?? fallback), n=Number(raw);
+    if (!/^\d+$/.test(raw) || !Number.isSafeInteger(n) || n>max) throw Error("Invalid quota setting");
     return n;
   }
-  return {
-    lookup:value("DAILY_LOOKUP_LIMIT",10),chat:value("DAILY_CHAT_LIMIT",5),
-    site:value("DAILY_CALL_LIMIT",150),tokens:value("DAILY_TOKEN_LIMIT",300000),
-    network:value("DAILY_NETWORK_LIMIT",45),burst:value("PER_MINUTE_LIMIT",6)
-  };
+  return {budget:value("DAILY_BUDGET_FEN",500,1000000)*FEN,burst:value("PER_MINUTE_LIMIT",30,1000)};
+}
+export function reservation(payload,cap) {
+  // Worst tariff, no cache discount, upper bound for prompt incl. message framing.
+  return (utf8.encode(payload).byteLength+256)*peak.miss+cap*peak.out;
+}
+export function billedUnits(usage,ms,held) {
+  const count=n=>Number.isSafeInteger(n) && n>=0 && n<=10000000;
+  if (!usage || !count(usage.completion_tokens)) return held;
+  let input=usage.prompt_tokens,hit=usage.prompt_cache_hit_tokens,miss=usage.prompt_cache_miss_tokens;
+  if (input==null && count(hit) && count(miss)) input=hit+miss;
+  if (!count(input) || input===0 || (usage.total_tokens!=null &&
+      usage.total_tokens!==input+usage.completion_tokens)) return held;
+  // Without a consistent cache split, charge the full prompt at the miss rate.
+  if (!count(hit) || !count(miss) || hit+miss!==input) {hit=0;miss=input;}
+  // Stay conservative for calls that can cross a tariff boundary during the timeout.
+  const divisor=isPeak(ms) || isPeak(ms+40000)?1:2;
+  return (hit*peak.hit+miss*peak.miss+usage.completion_tokens*peak.out)/divisor;
 }
 
 async function readBytes(stream,max) {
@@ -94,47 +128,55 @@ async function identify(day,visitor,network,secret) {
   return {day,visitor:await digest("browser:"+visitor),network:await digest("network:"+network)};
 }
 
-// A single conditional write is the authorization point, including under concurrent requests.
-// Failed provider attempts stay in the site and network circuit breakers but free the
-// browser's personal credit. A lost connection leaves the reservation conservative.
-async function reserve(db,subject,kind,requestId,now,tokens,limits) {
-  const {day,visitor,network}=subject;
-  const record=await db.prepare(
-    "INSERT INTO yue_usage (day,visitor,network,kind,request,created,tokens,state) "+
+// All tasks share one atomic ledger. Concurrent visitors see outstanding reservations.
+async function reserve(db,{day,visitor,network},kind,requestId,now,amount,limits) {
+  const result=await db.prepare(
+    "INSERT INTO yue_budget (day,visitor,network,kind,request,created,amount,state) "+
     "SELECT ?,?,?,?,?,?,?,'reserved' WHERE "+
-    "(SELECT COUNT(*) FROM yue_usage WHERE day=?) < ? AND "+
-    "(SELECT COALESCE(SUM(tokens),0) FROM yue_usage WHERE day=?) + ? <= ? AND "+
-    "(SELECT COUNT(*) FROM yue_usage WHERE day=? AND visitor=? AND kind=? AND state<>'failed') < ? AND "+
-    "(SELECT COUNT(*) FROM yue_usage WHERE day=? AND network=?) < ? AND "+
-    "(SELECT COUNT(*) FROM yue_usage WHERE day=? AND network=? AND created>?) < ? "+
+    "(SELECT COALESCE(SUM(amount),0) FROM yue_budget WHERE day=?) + ? <= ? AND "+
+    "(SELECT COUNT(*) FROM yue_budget WHERE day=? AND network=? AND created>?) < ? "+
     "ON CONFLICT(day,visitor,request) DO NOTHING"
-  ).bind(day,visitor,network,kind,requestId,now,tokens,day,limits.site,
-    day,tokens,limits.tokens,day,visitor,kind,limits[kind],
-    day,network,limits.network,day,network,now-60000,limits.burst).run();
-  return record.meta.changes===1;
+  ).bind(day,visitor,network,kind,requestId,now,amount,day,amount,limits.budget,
+    day,network,now-60000,limits.burst).run();
+  return result.meta.changes===1;
 }
-async function report(db,subject,limits,now,preview,tokens=0) {
-  const {day,visitor,network}=subject;
+async function report(db,{day,network},limits,now,preview,amount=0) {
   const row=await db.prepare(
-    "SELECT COUNT(*) AS total, COALESCE(SUM(tokens),0) AS tokens, "+
-    "COUNT(CASE WHEN visitor=? AND kind='lookup' AND state<>'failed' THEN 1 END) AS lookups, "+
-    "COUNT(CASE WHEN visitor=? AND kind='chat' AND state<>'failed' THEN 1 END) AS chats, "+
-    "COUNT(CASE WHEN network=? THEN 1 END) AS network_total, "+
-    "COUNT(CASE WHEN network=? AND created>? THEN 1 END) AS recent FROM yue_usage WHERE day=?"
-  ).bind(visitor,visitor,network,network,now-60000,day).first();
-  const counter=(n,limit)=>({limit,left:Math.max(0,limit-n)});
-  const quota={day,preview,lookup:counter(row.lookups,limits.lookup),chat:counter(row.chats,limits.chat),
-    limited:row.total>=limits.site || row.tokens>=limits.tokens};
-  return {quota,blocked:quota.limited || row.tokens+tokens>limits.tokens?"budget":
-    row.network_total>=limits.network?"network_limit":row.recent>=limits.burst?"rate":""};
+    "SELECT COALESCE(SUM(amount),0) AS spent, "+
+    "COUNT(CASE WHEN network=? AND created>? THEN 1 END) AS recent FROM yue_budget WHERE day=?"
+  ).bind(network,now-60000,day).first();
+  const left=Math.max(0,limits.budget-row.spent);
+  const quota={day,preview,limited:left===0,
+    budget:{limitFen:limits.budget/FEN,remainingFen:Math.floor(left/FEN)}};
+  return {quota,blocked:amount>left?"budget":row.recent>=limits.burst?"rate":""};
 }
-async function settle(db,subject,requestId,state,tokens) {
-  await db.prepare("UPDATE yue_usage SET state=?,tokens=? WHERE day=? AND visitor=? AND request=? AND state='reserved'")
-    .bind(state,tokens,subject.day,subject.visitor,requestId).run();
+async function settle(db,subject,requestId,state,amount) {
+  await db.prepare("UPDATE yue_budget SET state=?,amount=? WHERE day=? AND visitor=? AND request=? AND state='reserved'")
+    .bind(state,amount,subject.day,subject.visitor,requestId).run();
 }
 
 function parseResult(task,draft,material) {
   if (!plain(draft)) return null;
+  if (task==="expand") {
+    if (!Array.isArray(draft.senses)) return null;
+    const senses=[],seen=new Set();
+    let remaining=18;
+    const terms=values=>[...new Set((Array.isArray(values)?values:[]).filter(ordinary)
+      .map(v=>v.trim()).filter(v=>v.length<=24))].slice(0,3);
+    for (const entry of draft.senses.slice(0,12)) {
+      if (!plain(entry) || !ordinary(entry.label) || entry.label.length>18 || seen.has(entry.label.trim())) continue;
+      const label=entry.label.trim(),meaning=clip(entry.meaning,80);
+      // Leave room for later senses. Never allow a model reply to initiate an unbounded search.
+      const limit=Math.min(3,Math.max(1,Math.floor((remaining-2*(4-senses.length))/2)));
+      const mandarin=terms(entry.mandarin).slice(0,limit),cantonese=terms(entry.cantonese).slice(0,limit);
+      if (!mandarin.length && !cantonese.length) continue;
+      remaining-=mandarin.length+cantonese.length;
+      seen.add(label);
+      senses.push({label,meaning,mandarin,cantonese});
+      if (senses.length===(material.context?1:5) || remaining<=0) break;
+    }
+    return senses.length?{senses}:null;
+  }
   if (task==="analyze") {
     if (!Array.isArray(draft.items)) return null;
     const score=n=>Number.isInteger(n) && n>=1 && n<=5?n:null;
@@ -179,8 +221,11 @@ async function deepSeek(env,payload) {
   if (!response.ok) throw Error("Upstream unavailable");
   const body=await readBytes(response.body,128*1024);
   const choice=body?.choices?.[0];
-  if (!choice || choice.finish_reason!=="stop") throw Error("Incomplete response");
-  return {draft:JSON.parse(choice.message.content),tokens:body.usage?.total_tokens};
+  let draft=null;
+  if (choice?.finish_reason==="stop") {
+    try { draft=JSON.parse(choice.message.content); } catch { /* Retain usage for invalid JSON too. */ }
+  }
+  return {draft,usage:body?.usage};
 }
 
 export async function api(request,env,origin,previewProvider=null,now=Date.now()) {
@@ -191,7 +236,7 @@ export async function api(request,env,origin,previewProvider=null,now=Date.now()
   try {
     if (!origin || origin==="null" || request.headers.get("Origin")!==origin) return reply(403,{error:"denied"});
     headers["Access-Control-Allow-Origin"]=origin;
-    const task=url.pathname.match(/^\/api\/(quota|analyze|example|chat)$/)?.[1];
+    const task=url.pathname.match(/^\/api\/(quota|expand|analyze|example|chat)$/)?.[1];
     if (!task || url.search) return reply(404,{error:"invalid"});
     if (request.method==="OPTIONS") {
       headers["Access-Control-Allow-Methods"]="POST";
@@ -209,23 +254,22 @@ export async function api(request,env,origin,previewProvider=null,now=Date.now()
       return reply(400,{error:"invalid"});
     const day=beijingDay(now),subject=await identify(day,visitor,network,env.QUOTA_SECRET),limits=options(env);
     const preview=!!previewProvider;
-    const balance=async tokens=>report(env.DB,subject,limits,now,preview,tokens);
+    const balance=amount=>report(env.DB,subject,limits,now,preview,amount);
     if (task==="quota") return reply(200,{quota:(await balance()).quota});
-    const kind=task==="chat"?"chat":"lookup";
     const payload=JSON.stringify({model:"deepseek-flash",thinking:{type:"disabled"},
       response_format:{type:"json_object"},max_tokens:caps[task],messages:[
         {role:"system",content:instructions[task]+scope},{role:"user",content:JSON.stringify(body.material)}
       ]});
-    const reserveTokens=utf8.encode(payload).byteLength+caps[task]+256;
-    if (!await reserve(env.DB,subject,kind,body.requestId,now,reserveTokens,limits)) {
-      const {quota,blocked}=await balance(reserveTokens);
-      const error=quota[kind].left===0?"daily":blocked || "duplicate";
+    const held=reservation(payload,caps[task]);
+    if (!await reserve(env.DB,subject,task,body.requestId,now,held,limits)) {
+      const {quota,blocked}=await balance(held);
+      const error=blocked || "duplicate";
       return reply(error==="duplicate"?409:429,{error,quota});
     }
-    let result=null, charged=reserveTokens;
+    let result=null, charged=held;
     try {
       const output=previewProvider ? await previewProvider(task,body.material) : await deepSeek(env,payload);
-      if (Number.isSafeInteger(output.tokens) && output.tokens>0) charged=output.tokens;
+      charged=billedUnits(output.usage,now,held);
       result=parseResult(task,output.draft,body.material);
     } catch { /* Never forward or log credentials, raw submissions or provider errors. */ }
     await settle(env.DB,subject,body.requestId,result?"ok":"failed",charged);

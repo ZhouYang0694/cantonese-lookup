@@ -45,7 +45,7 @@ async function dictionary() {
   assert.ok(source.includes(hook));
   // Leave the production loader intact. Pin already verified blocks in memory
   // here so a larger comparison can run without repeatedly decoding the edition.
-  const script=source.replace(hook,hook+'window.testing={ensureCore,key,lookup,mandarinOnly,getMandarin,loadDictionary,indexEntries,assemble,readingFor,rankCandidate,compareCards};')
+  const script=source.replace(hook,hook+'window.testing={ensureCore,key,lookup,mandarinOnly,getMandarin,loadDictionary,indexEntries,assemble,readingFor,rankCandidate,orderReadings,readingStrength,applyDecision,evidenceRow,guideFor,guideOriginals,attachGuide,compareCards};')
     .replace("blockJobs.size > 16","blockJobs.size > "+info.count);
   await runInNewContext(file("data.js").toString()+"\n"+script,context);
   const d=page.testing;
@@ -83,4 +83,60 @@ test("partial lookup preserves headwords, meanings, reading choices and order",a
     assert.equal(compare(query,groups,subset.value),compare(query,groups,full),query);
   }
   t.diagnostic(terms.size+" queries, "+(total/terms.size).toFixed(2)+" of "+info.count+" blocks on average");
+});
+
+test("pronunciation ranking favors whole words, aligned senses and independent sources",async()=>{
+  const d=await dictionary();
+  const word="瞓覺覺豬",a="fan3 gaau4 gaau1 zyu1",b="fan3 gaau4 gaau2 zyu1";
+  const whole=[{kind:"wiki",scoped:true}],parts=[{kind:"variant"},{kind:"compound"}];
+  const options=new Map([[b,parts],[a,whole]]);
+  assert.equal(d.orderReadings(word,options).keys().next().value,a);
+  assert.ok(d.readingStrength(word,a,whole)>d.readingStrength(word,"gaau4 gaau2 zyu1",whole));
+  const known=[{kind:"words"}];
+  assert.equal(d.readingStrength(word,a,known),d.readingStrength(word,a,[...known,...known,{kind:"list"}]));
+  assert.ok(d.readingStrength(word,a,known)<d.readingStrength(word,a,[...known,...whole]));
+  assert.ok(d.readingStrength(word,a,[{kind:"net",scoped:true}])>d.readingStrength(word,a,[{kind:"net"}]));
+});
+
+test("guide sense IDs and original examples remain valid for this dictionary edition",async()=>{
+  const d=await dictionary(),full=d.indexEntries(all),index=(await d.getMandarin()).value;
+  for(const q of ["充电宝","看电影","看书","看医生","看管东西","探望朋友","睡觉","休息"]) {
+    const guides=d.guideFor(q);
+    assert.ok(guides.length);
+    for(const guide of guides) {
+      if(guide.sense==="sample-sleep")continue;
+      const [id,idx]=guide.sense.split("/");
+      const record=all[id];
+      assert.ok(record.variants.some(v=>d.key(v.w)===d.key(guide.word)),guide.word);
+      assert.ok(record.defs[idx],guide.sense);
+      const card=d.assemble(guide.word,d.lookup.get(d.key(guide.word)) || [],full,index)
+        .find(c=>d.key(c.word)===d.key(guide.word));
+      assert.ok(card,guide.word);
+      const s=card.senses.get(guide.sense);
+      assert.ok(s,guide.sense);
+      d.attachGuide(card,guide);
+      assert.equal(card.guide,guide);
+      const row=d.evidenceRow({card,query:q},true);
+      assert.ok(row.evidence.some(e=>e.id==="d"+guide.sense));
+      if (!guide.text) assert.equal(row.example,d.guideOriginals.get(guide.sense),guide.word);
+    }
+  }
+});
+
+test("model rows cannot replace established dictionary senses with fabricated identifiers",async()=>{
+  const d=await dictionary(),full=d.indexEntries(all),index=(await d.getMandarin()).value;
+  const card=d.assemble("充电宝",[],full,index).find(c=>c.word==="尿袋");
+  const sent=d.evidenceRow({card,query:"充电宝"},true);
+  assert.ok(sent.evidence.some(e=>e.id==="d90587/0"));
+  const ids=()=>[...card.senses].filter(([,s])=>!s.sameSpelling).map(([id])=>id);
+  const original=ids();
+  for(const invalid of [[],["d90506/0"],["d99999999/0"]]) {
+    d.applyDecision(card,{word:"尿袋",fit:"yes",usage:"不对应",ids:invalid},sent);
+    assert.equal(card.reviewed,undefined);
+    assert.deepEqual(ids(),original);
+  }
+  d.applyDecision(card,{word:"尿袋",fit:"yes",usage:"充电用",ids:["d90587/0"],spoken:5,written:2},sent);
+  assert.equal(card.reviewed,true);
+  assert.deepEqual(ids(),["90587/0"]);
+  assert.equal(card.ai.spoken,5);
 });

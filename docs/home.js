@@ -99,20 +99,21 @@
   });
   window.addEventListener("pagehide", () => audio.pause());
 
-  let lookup, lastQuery, queued;
-  function send(query, force = false) {
+  let lookup, lastQuery, lastContext, queued;
+  function send(query, force = false,context="") {
     input.value = query;
     el("clearQuery").hidden = !input.value;
-    if (lastQuery === query && !force) return;
-    lastQuery = query;
-    if (lookup) { lookup(query); return; }
-    queued = query;
+    if (lastQuery === query && lastContext===context && !force) return;
+    lastQuery = query;lastContext=context;
+    const args=[query,{context,interactive:force}];
+    if (lookup) { lookup(...args); return; }
+    queued = query ? args : null;
     el("homeEntry").hidden = !!query;
     el("progress").textContent = query ? "正在载入词典索引…" : "";
   }
   window.onLookupReady = fn => {
     lookup = fn;
-    if (queued) lookup(queued);
+    if (queued) lookup(...queued);
     else el("progress").textContent = "";
   };
   function go(url, push = true, refresh = false) {
@@ -137,7 +138,8 @@
     el("lookupTab").href = target.href;
     el("backToQuery").href = target.href;
     el("methodTab").href = target.href + "#method";
-    if (!method && (refresh || q !== lastQuery)) send(q, refresh);
+    const context=url.searchParams.get("context") || "";
+    if (!method && (refresh || q !== lastQuery || context!==lastContext)) send(q, refresh, context);
   }
   function search(query) {
     if (query.length>48 || /[|{}\[\]<>\u0000-\u001f]/.test(query.normalize("NFKC"))) {
@@ -146,6 +148,7 @@
     }
     const url = new URL(location.href);
     url.hash = "";
+    url.searchParams.delete("context");
     if (query) url.searchParams.set("q", query);
     else url.searchParams.delete("q");
     go(url, true, true);

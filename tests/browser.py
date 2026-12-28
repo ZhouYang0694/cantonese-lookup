@@ -37,6 +37,7 @@ def run(browser, url):
     page.on("pageerror", lambda error: errors.append(str(error)))
     flags = {"delay": False, "offline": False, "breakCore": False}
 
+    materials=[]
     def respond(route):
         request = route.request
         if request.url.startswith(url):
@@ -46,6 +47,7 @@ def run(browser, url):
                 return route.abort()
             if rel.startswith("api/") and rel != "api/quota":
                 tasks.append(rel)
+                materials.append(request.post_data_json["material"])
                 assert not request.headers.get("authorization")
             return route.continue_()
         external.append(request.url)
@@ -65,7 +67,7 @@ def run(browser, url):
         css("#query").fill(query)
         css("#query").press("Enter")
         expect(css(".heading h2")).to_have_text(query)
-        expect(css("#enhance")).to_be_enabled()
+        expect(css("#steps li")).to_have_count(6)
 
     def fits():
         widths = page.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
@@ -108,76 +110,27 @@ def run(browser, url):
         expect(css("#stepDetails section:visible")).to_have_count(1)
     css("#lookupTab").click()
     check_slider()
-    flags["delay"] = True
-    lookup("充电宝")
-    expect(css(".primary h3")).to_have_text("尿袋")
-    assert deferred, "The dictionary must render without waiting for the online region table"
-    blocks = sum(a.startswith("assets/parts/words-hk/") for a in assets)
-    assert 0 < blocks < 5, blocks
-    expect(css(".compact")).to_have_count(2)
-    expect(css(".compact .card")).to_have_count(0)
+    def settled():
+        expect(css("#steps [data-state=pending]")).to_have_count(0, timeout=12000)
+        expect(css("#progress")).to_be_empty()
+        expect(css("#content .result-card:empty")).to_have_count(0)
+    page.locator("#query").fill("充电宝")
+    page.wait_for_timeout(120)
     assert not tasks
-    flags["delay"] = False
-    for pending in deferred:
-        pending.fulfill(json={"query":{"pages":[]}},headers={"Access-Control-Allow-Origin":"*"})
-    deferred.clear()
-    css("#toggleTrace").click()
-    expect(css("#steps li")).to_have_count(5)
-    expect(css("#steps [data-state=pending]")).to_have_count(0)
-    css("#toggleTrace").click()
-    css(".primary .play").first.click()
-    expect(css(".primary .play").first).to_have_attribute("data-audio-method","hk-recordings")
-    source = css(".primary .mark-words .tip-trigger").first
-    source.click()
-    expect(source).to_have_attribute("aria-expanded","true")
-    page.keyboard.press("Escape")
-    expect(source).to_have_attribute("aria-expanded","false")
-    print("Lookup · first result before network, lazy details, sources, recorded syllables", flush=True)
-
-    css("#enhance").click()
-    expect(css("#enhanceLabel")).to_have_text("已辨析")
-    expect(css(".primary .translation").first).to_contain_text("充电宝")
-    assert tasks == ["api/analyze"]
-    expect(css("#quotaLookup")).to_have_text("9 / 10")
-    css("#question").fill("怎么说得更自然？")
-    css("#askButton").click()
-    expect(css(".chat-assistant")).to_have_count(1)
-    expect(css("#chatQuota")).to_contain_text("4 次")
-    other = css(".compact").first
-    other.locator("summary").first.click()
-    expect(other.locator(".card h3")).to_have_text("充電寶")
-    other.locator(".example-actions button").first.click()
-    expect(other.locator(".example .translation").first).to_contain_text("充电宝")
-    assert tasks == ["api/analyze","api/chat","api/example"]
-    expect(css("#quotaLookup")).to_have_text("8 / 10")
-    css("#methodTab").click()
-    page.go_back()
-    expect(css(".chat-assistant")).to_have_count(1)
-    expect(other.locator(".card h3")).to_be_visible()
-    other.locator("summary").first.click()
-    expect(other.locator(".card")).to_be_hidden()
-    css("#aiSummary").click()
-    expect(css(".settings-panel")).to_be_visible()
-    expect(css("#quotaChat")).to_have_text("4 / 5")
-    page.keyboard.press("Escape")
-    expect(css(".settings-panel")).to_be_hidden()
-    lookup("看电影")
-    expect(css(".primary h3")).to_have_text("睇戲")
-    lookup("充电宝")
-    css("#enhance").click()
-    expect(css("#enhanceLabel")).to_have_text("已辨析")
-    assert tasks == ["api/analyze","api/chat","api/example"], "A cached analysis must not debit again"
-    print("AI · one action per click, cached result, follow-up, translation, preserved view", flush=True)
-
-    # A delayed network match can enrich the current result only when its
-    # open source is closed. It must not interrupt the reader or drop AI data.
     flags["delay"] = True
-    page.reload()
+    lookup("充电宝")
     expect(css(".primary h3")).to_have_text("尿袋")
-    assert deferred
-    css("#enhance").click()
-    expect(css("#enhanceLabel")).to_have_text("已辨析")
-    source.click()
+    assert deferred, "Local results cannot wait for the region table"
+    blocks = sum(a.startswith("assets/parts/words-hk/") for a in assets)
+    assert 0 < blocks < 6, blocks
+    expect(css(".card h3")).to_have_text(["尿袋","充電寶","奶媽"])
+    expect(css(".card .meters")).to_have_count(3)
+    expect(css(".primary .meters")).to_contain_text("口语很常用")
+    expect(css(".primary .meters")).to_contain_text("书面较少用")
+    expect(css(".card .card-notes").first).to_be_hidden()
+    assert tasks == ["api/expand"]
+    source=css(".primary .card-proof")
+    source.locator("summary").first.click()
     flags["delay"] = False
     for req in deferred:
         assert "充電寶" in unquote(req.request.url)
@@ -185,25 +138,90 @@ def run(browser, url):
                   "slots":{"main":{"content":'["Hong Kong"] = {"尿袋"}'}}}]}
         req.fulfill(json={"query":{"pages":[region]}},headers={"Access-Control-Allow-Origin":"*"})
     deferred.clear()
+    settled()
     expect(css("#steps")).to_contain_text("1 组地区对应")
-    expect(source).to_have_attribute("aria-expanded","true")
-    page.keyboard.press("Escape")
-    expect(css(".primary .region").first).to_contain_text("香港")
+    expect(source).to_have_attribute("open","")
+    expect(source).to_contain_text("香港")
+    expect(source).to_contain_text("普通话反查「移动电源」")
+    expect(source).to_contain_text("粤语词头「尿袋」")
+    assert not any(m in source.inner_text() for m in ["/100","/5","匹配分"])
+    expect(source.locator('a[href*="words.hk"]').first).to_be_visible()
+    source.locator("summary").first.click()
+    css("#toggleTrace").click()
+    expect(css("#steps li")).to_have_count(6)
+    expect(css("#trace")).to_contain_text("移动电源")
+    expect(css("#trace")).to_contain_text("尿袋")
+    css("#toggleTrace").click()
+    css(".primary .play").first.click()
+    expect(css(".primary .play").first).to_have_attribute("data-audio-method","hk-recordings")
     expect(css(".primary .translation").first).to_contain_text("充电宝")
-    expect(css("#enhanceLabel")).to_have_text("已辨析")
-    assert len(tasks)==4
-    print("Concurrent enrichment · regional evidence, open sources and AI result preserved",flush=True)
+    expect(css(".card .translation:visible")).to_have_count(3)
+    assert tasks == ["api/expand","api/analyze"], tasks
+    print("Lookup · local first, independent cards, bilingual expansion, evidence and audio",flush=True)
+
+    css("#question").fill("怎么说得更自然？")
+    css("#askButton").click()
+    expect(css(".chat-assistant")).to_have_count(1)
+    expect(css("#chatQuota")).to_contain_text("离线示例")
+    source.locator("summary").first.click()
+    source.get_by_text("请 AI 对照翻译",exact=True).first.click()
+    expect(source).to_contain_text("AI 对照译文")
+    assert tasks == ["api/expand","api/analyze","api/chat","api/example"]
+    css("#methodTab").click()
+    page.go_back()
+    expect(css(".chat-assistant")).to_have_count(1)
+    expect(source).to_have_attribute("open","")
+    css("#aiSummary").click()
+    expect(css(".settings-panel")).to_be_visible()
+    expect(css("#quotaLimit")).to_have_text("¥5.00")
+    assert css("#quotaBalance").inner_text().startswith("¥4.")
+    page.keyboard.press("Escape")
+    expect(css(".settings-panel")).to_be_hidden()
+    lookup("看电影")
+    settled()
+    expect(css(".primary h3")).to_have_text("睇戲")
+    tot=len(tasks)
+    lookup("充电宝")
+    settled()
+    assert len(tasks)==tot, tasks
+    page.reload()
+    expect(css(".primary h3")).to_have_text("尿袋")
+    settled()
+    expect(css("#enhance")).to_be_visible()
+    assert len(tasks)==tot, "History/share/reload may not start paid requests"
+    print("AI · shared currency budget, cache, follow-up, on-demand translation, passive reload",flush=True)
 
     flags["offline"] = True
     lookup("看")
-    expect(css("#contexts")).to_contain_text("看电影")
+    settled()
+    labels=["看电影","看书","看医生","看管东西","探望朋友"]
+    expect(css("#contexts a")).to_have_text(labels)
     expect(css(".primary h3")).to_have_text("睇")
-    css("#contexts a").first.click()
-    expect(css(".primary h3")).to_have_text("睇戲")
+    for label,word in zip(labels,["睇戲","睇書","睇醫生","睇住","探"]):
+        css("#contexts").get_by_text(label,exact=True).click()
+        expect(css("#contexts [aria-current]")).to_have_text(label)
+        expect(css(".primary h3")).to_have_text(word)
+        settled()
+        expect(css(".primary h3")).to_have_text(word)
+        expect(css(".primary .translation").first).to_be_visible()
+        expect(css("#query")).to_have_value("看")
+        assert "q=看&context="+label in unquote(page.url)
+        assert materials[-1]["query"]=="看" and materials[-1]["context"]==label
+        if label=="看书":
+            assert "宣讀" not in css("#content").inner_text()
+        if label=="看管东西":
+            css("#question").fill("能举个例子吗？")
+            css("#askButton").click()
+            expect(css(".chat-assistant")).to_have_count(1)
+            assert materials[-1]["query"]=="看" and materials[-1]["context"]==label
+    tot=len(tasks)
     page.go_back()
-    expect(css(".heading h2")).to_have_text("看")
+    expect(css(".primary h3")).to_have_text("睇住")
     page.go_forward()
-    expect(css(".primary h3")).to_have_text("睇戲")
+    expect(css(".primary h3")).to_have_text("探")
+    settled()
+    assert len(tasks)==tot
+    print("Contexts · five senses, correct primary words, examples, history and chat scope",flush=True)
     lookup("做 gym")
     expect(css(".primary h3")).to_have_text("做gym")
     mixed=css(".primary .reference-reading .play").first
@@ -215,7 +233,13 @@ def run(browser, url):
     for term in ["训觉觉猪","瞓覺覺豬"]:
         lookup(term)
         expect(css(".primary h3")).to_have_text("瞓覺覺豬")
+        settled()
         expect(css(".primary .reading code").first).to_have_text("fan3 gaau4 gaau1 zyu1")
+        css(".primary .card-proof>summary").click()
+        alternate=css(".primary .reading-credit .play").first
+        expect(alternate).to_have_attribute("aria-label","播放「瞓覺覺豬」fan3 gaau4 gaau2 zyu1")
+        alternate.click()
+        expect(alternate).to_have_attribute("data-audio-method","hk-recordings")
     page.evaluate("""()=>{for(const term of ['休息','看','睡觉','充电宝']){
         document.getElementById('query').value=term;
         document.getElementById('searchForm').requestSubmit();
@@ -223,7 +247,7 @@ def run(browser, url):
     expect(css(".primary h3")).to_have_text("尿袋")
     page.reload()
     expect(css(".primary h3")).to_have_text("尿袋")
-    assert len(tasks)==4
+    settled()
     css("#query").fill("<invalid>")
     css("#searchForm .submit").click()
     expect(css("#progress")).to_contain_text("48")
@@ -262,6 +286,74 @@ def run(browser, url):
     print("Recovery · index reload succeeded, no uncaught errors",flush=True)
 
 
+def expansion_and_fallback(browser, url):
+    """No curated card exists for either query. Use fixtures but inspect actual local dictionary evidence."""
+    page = browser.new_page(viewport={"width": 840, "height": 820})
+    errors, tasks = [], []
+    page.on("pageerror",lambda error:errors.append(str(error)))
+    page.set_default_timeout(9000)
+    block = False
+    def route(r):
+        request = r.request
+        if not request.url.startswith(url):
+            return r.abort()
+        if request.url.startswith(url+"api/") and not request.url.endswith("/quota"):
+            task = request.url.rsplit("/",1)[1]
+            tasks.append((task,request.post_data_json["material"]))
+            if block:
+                return r.fulfill(status=429, json={"error":"budget","quota":{
+                    "preview":True,"limited":True,"budget":{"limitFen":500,"remainingFen":0}}})
+        r.continue_()
+    page.route("**/*", route)
+    css=page.locator
+    def submit(q):
+        css("#query").fill(q)
+        css("#query").press("Enter")
+        expect(css("#heading h2")).to_have_text(q)
+        expect(css("#steps [data-state=pending]")).to_have_count(0)
+    page.goto(url+"?q=随身储电器")
+    expect(css("#content")).to_contain_text("没有找到")
+    assert not tasks
+    css("#enhance").click()
+    expect(css("#steps")).to_contain_text("已对照")
+    expect(css(".card h3")).to_have_text(["尿袋","充電寶","奶媽"])
+    assert [t for t,_ in tasks]==["expand","analyze"]
+    rows={c["word"]: c for c in tasks[-1][1]["candidates"]}
+    assert [e["id"] for e in rows["尿袋"]["evidence"]]==["d90587/0"]
+    assert "d120056/0" in [e["id"] for e in rows["充電寶"]["evidence"]]
+    expect(css(".primary .card-proof")).to_contain_text("普通话反查「移动电源」")
+    expect(css(".primary .card-proof")).to_contain_text("粤语词头「尿袋」")
+    submit("花")
+    expect(css("#contexts a")).to_have_text(["一朵花","花钱"])
+    n=len(tasks)
+    for context,word in [("一朵花","花"),("花钱","使錢")]:
+        css("#contexts").get_by_text(context,exact=True).click()
+        expect(css("#contexts [aria-current]")).to_have_text(context)
+        expect(css("#steps")).to_contain_text("已对照")
+        expect(css(".primary h3")).to_have_text(word)
+        assert tasks[-1][1]["context"]==context
+        expect(css(".primary .translation").first).to_be_visible()
+    assert [t for t,_ in tasks[n:]]==["analyze","analyze"]
+    n=len(tasks)
+    submit("做 gym")
+    expect(css("#chat")).to_be_hidden()
+    expect(css("#enhance")).to_be_hidden()
+    assert n==len(tasks)
+    block=True
+    submit("充电宝")
+    expect(css("#quotaBalance")).to_have_text("¥0.00")
+    expect(css("#aiNotice")).to_contain_text("预算不足")
+    expect(css("#enhance")).to_be_hidden()
+    expect(css(".card h3")).to_have_text(["尿袋","充電寶","奶媽"])
+    expect(css(".primary .meters")).to_contain_text("口语很常用")
+    css(".primary .play").first.click()
+    expect(css(".primary .play").first).to_have_attribute("data-audio-method","hk-recordings")
+    assert [t for t,_ in tasks[n:]]==["expand"]
+    assert not errors,errors
+    page.close()
+    print("Expansion · reverse index, headword evidence, dynamic contexts, budget fallback and audio",flush=True)
+
+
 def samples(browser,url):
     page=browser.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
     page.set_default_timeout(6500)
@@ -269,21 +361,21 @@ def samples(browser,url):
     page.goto(url)
     for term,example in [("睡觉","夜深了"),("看电影","电影院"),("休息","歇一会儿"),("充电宝","充电宝")]:
         page.locator("#suggestions a",has_text=term).tap()
-        expect(page.locator("#enhance")).to_be_enabled()
-        page.locator("#enhance").tap()
-        expect(page.locator("#enhanceLabel")).to_have_text("已辨析")
+        expect(page.locator(".primary h3")).to_be_visible()
+        expect(page.locator("#steps [data-state=pending]")).to_have_count(0)
+        expect(page.locator("#steps")).to_contain_text("已对照")
         expect(page.locator(".primary .translation").first).to_contain_text(example)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert page.locator(".primary mark.short-term").evaluate_all(
             "marks=>marks.every(m=>m.getClientRects().length<=1)")
-    expect(page.locator("#quotaLookup")).to_have_text("6 / 10")
+    expect(page.locator("#quotaLimit")).to_have_text("¥5.00")
     page.locator("#showCredits").tap()
     expect(page.locator("#credits")).to_be_visible()
     page.goto(url+"licenses/")
     for link in page.locator('a[href]:not([href^="http"])').evaluate_all("els=>els.map(a=>a.href)"):
         assert link.startswith(url) and page.request.head(link).ok,link
     page.close()
-    print("Mobile · all four example searches, source translations and local licence links passed", flush=True)
+    print("Mobile · sample searches, source translations and local licence links passed", flush=True)
 
 
 def published(browser, url):
@@ -343,16 +435,16 @@ def published(browser, url):
                 expect(page.locator("#"+ident)).to_be_hidden()
             assert not tasks
         else:
-            expect(page.locator("#chatQuota")).to_contain_text("5 次")
+            expect(page.locator("#quotaLimit")).to_have_text("¥5.00")
             assert tasks==["/api/quota"]
             if os.environ.get("SCREENSHOT"):
                 page.evaluate("document.fonts.ready")
                 expect(page.locator("#toggleTrace")).to_have_text("检索过程")
                 page.screenshot(path=os.environ["SCREENSHOT"], full_page=True, animations="disabled")
             page.locator("#enhance").click()
-            expect(page.locator("#enhanceLabel")).to_have_text("已辨析")
-            expect(page.locator("#quotaLookup")).to_have_text("9 / 10")
-            assert tasks==["/api/quota","/api/analyze"]
+            expect(page.locator("#steps")).to_contain_text("已对照")
+            expect(page.locator("#enhance")).to_be_hidden()
+            assert tasks==["/api/quota","/api/expand","/api/analyze"],tasks
     assert not errors,errors
     page.close()
     print("Publication · static fallback, subfolder assets and cross-origin gateway passed",flush=True)
@@ -364,6 +456,8 @@ if __name__ == "__main__":
         try:
             with preview() as demo:
                 samples(browser, demo)
+            with preview() as demo:
+                expansion_and_fallback(browser, demo)
             published(browser, url)
             run(browser, url)
         finally:

@@ -11,7 +11,7 @@ python3 -B scripts/build.py
 node scripts/preview.mjs --demo
 ```
 
-[预览首页](http://127.0.0.1:8470/)只监听 `127.0.0.1`，可用环境变量 `PORT` 调整端口。示例版用内存 SQLite 执行同一份表结构和限额逻辑。模型响应由 `scripts/fixtures.mjs` 提供，支持「充电宝」「看电影」「休息」「睡觉」。预览重启会重置额度。离线样例仅针对 AI，维基词典和 Tatoeba 仍按需联网。
+[预览首页](http://127.0.0.1:8470/)只监听 `127.0.0.1`，可用环境变量 `PORT` 调整端口。示例版用内存 SQLite 执行同一份表结构和限额逻辑。模型响应由 `scripts/fixtures.mjs` 提供，可用「充电宝」「看」「花」「睡觉」等测试。没有离线模型样例的查询仍可查词。预览重启会重置额度。离线样例仅针对 AI，维基词典和 Tatoeba 仍按需联网。
 
 只有需要真实联调且同意产生费用时，才在本机安全地设置进程环境变量 `DEEPSEEK_API_KEY`，改用 `node scripts/preview.mjs --live`。两个模式互斥。密钥只传给服务端进程。请勿把密钥写入命令行历史、静态目录或仓库。
 
@@ -21,30 +21,32 @@ node scripts/preview.mjs --demo
 
 以下步骤用于获准发布后的部署。本地编译和测试无需创建云资源。
 
-1. 在 Cloudflare 为词典单独建立 D1 数据库。把 [配置模板](wrangler.example.toml) 复制为同目录下被 Git 忽略的 `wrangler.toml`，填入数据库名称和实际 ID，保留绑定名 `DB`，执行 [schema.sql](schema.sql)。它只创建词典专用的表、索引和清理触发器。[D1 配置说明](https://developers.cloudflare.com/d1/get-started/)
+1. 在 Cloudflare 为词典单独建立 D1 数据库。把 [配置模板](wrangler.example.toml) 复制为同目录下被 Git 忽略的 `wrangler.toml`，填入数据库名称和实际 ID，保留绑定名 `DB`，执行 [schema.sql](schema.sql)。它只创建 `yue_budget` 表、索引和清理触发器。升级已有网关也须执行，旧表和历史记录不会迁移或删除。为避免切换日重复分配预算，可在北京时间零点切换。[D1 配置说明](https://developers.cloudflare.com/d1/get-started/)
 2. 公开版入口为 `gateway/public.mjs`，业务代码在 `gateway/service.mjs`。`SITE_ORIGIN` 必须精确匹配前端的协议、主机和可选端口。本项目使用 `https://zhouyang0694.github.io`，不要加 `/cantonese-lookup/` 或末尾斜杠。它限定浏览器来源，同域其他路径共享这个来源。
 3. 用 [Worker Secrets](https://developers.cloudflare.com/workers/configuration/secrets/) 配置 `DEEPSEEK_API_KEY` 和一个独立随机的 `QUOTA_SECRET`。建议后者取至少 32 字节的安全随机值并编码成文本。公开配置、网页和日志都不要包含这两个值。运行时绑定缺失会返回 503。
 4. 发布 Worker，取得实际 HTTPS 地址。确认前端来源对 `/api/quota` 的预检和查询成功，再在仓库根目录执行 `python3 -B scripts/build.py --api-origin https://api.example.org`，用真实 Worker 来源替换示例。前端构建只写入公开来源及对应 CSP。每次重新构建公开 AI 版都要带上该参数。
-5. 先做静态目录审计，再发布 `docs/`。验证普通查询没有模型请求，点一次辨析只发一个请求，额度减一，追问单独计数。最后确认刷新页面和切换查询不会自动发起付费任务。
+5. 审计静态目录，再发布 `docs/`。确认打开带 `?q=` 的分享链接、刷新或前进后退不启动付费任务。首次主动查询先请求 `expand`，再对照词典候选请求 `analyze`。追问只请求 `chat`。已缓存的相同扩展和辨析可以跳过。确认预算不足时保留词典和试听功能。
 
 服务端按 [DeepSeek JSON 输出协议](https://api-docs.deepseek.com/guides/json_mode) 发起请求，固定使用 `deepseek-flash` 非思考模式。模型选择、任务指令和最大输出由服务端控制。[模型与计费说明](https://api-docs.deepseek.com/quick_start/pricing/)
 
-## 限额
+## 全站预算
 
-| 配置变量 | 默认值 | 计量范围 |
+| 配置变量 | 默认值 | 含义 |
 | --- | ---: | --- |
-| `DAILY_LOOKUP_LIMIT` | 10 | 每个浏览器的辨析、翻译和补例句合计 |
-| `DAILY_CHAT_LIMIT` | 5 | 每个浏览器的追问 |
-| `DAILY_NETWORK_LIMIT` | 45 | 同一出口地址每天的模型请求 |
-| `PER_MINUTE_LIMIT` | 6 | 同一出口地址在当日过去 60 秒内的模型请求 |
-| `DAILY_CALL_LIMIT` | 150 | 全站当天的模型请求 |
-| `DAILY_TOKEN_LIMIT` | 300000 | 全站当天预留与结算的 token 总量 |
+| `DAILY_BUDGET_FEN` | 500 | 全站共享的每日人民币预算，单位为分。设置为 0 暂停全部模型任务。 |
+| `PER_MINUTE_LIMIT` | 30 | 同一出口地址在北京时间当天最近 60 秒内可发起的模型请求数。 |
 
-所有日限额按北京时间零点重置。设为 0 会关闭相应额度，设 `DAILY_CALL_LIMIT=0` 可暂停全部模型任务。限额查询不调用模型。前端只缓存当前页面中的相同辨析和例句请求，追问不缓存，超时不自动重试。
+按北京时间零点切换日期。扩词、辨析、补例句、翻译和追问共用同一账本。余额查询不调用模型。此前的按浏览器、任务或全站次数限额和 token 上限不再读取。若从旧版升级，请清理旧变量，保留新的预算和每分钟限流设置。浏览器在当前页面缓存相同扩词、辨析和例句请求，追问不复用，失败不自动重试。
 
-服务端用一次条件插入同时检查预算、并发、浏览器、出口地址和请求编号。模型请求先按输入 UTF-8 字节数、最大输出和余量预留，再根据上游报告的实际 token 数结算。上游返回错误或无效内容时释放本次个人额度，全站和网络调用次数仍保留。取不到实际 token 数时保留预估值。客户端断开后已经提交的任务仍可能计费。这些限制无法保证准确的货币支出，费用以供应商账单为准。
+### 费用如何计算
 
-匿名浏览器编号保存在本地，清除浏览数据或使用不同浏览器会产生新编号。共享出口的访问者共用网络额度。来源校验和匿名编号无法证明真实身份。公开部署时应同时观察全站限额，异常流量可在边缘额外限流。
+1. 服务端按完整请求的 UTF-8 字节数另加 256 的消息开销估算输入上限，配合任务最大输出和高峰未命中价预留。数据库用一条条件插入同时检查全站余额、出口限流与请求编号。预留中的金额也占用余额。
+2. 收到用量后，按[供应商用量字段](https://api-docs.deepseek.com/zh-cn/guides/kv_cache/)分别计算缓存命中、未命中和输出费用。无有效缓存拆分时按未命中结算。缺少可靠用量时保留预估金额。有用量但模型内容无效时仍会结算，浏览器断开也可能产生费用。
+3. 账本以一亿分之一元保存整数。前端余额向下取整到分，剩余金额低于一分时单独提示。即使余额非零，也可能不足以预留某项任务。实际费用以供应商账单为准。
+
+[DeepSeek Flash 计价依据](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/)对应的高峰单价分别为每百万 token 0.04、2、8 元。空闲价减半。程序使用北京时间工作日 9 至 12 时、14 至 18 时，并排除周末和法定节日。跨时段的 40 秒请求窗口按较高价估计。费率和日期在 [service.mjs](service.mjs) 的 `peak`、`isPeak` 和 `movableHolidays` 维护。浮动节日覆盖 2026 和 2027 年，跨年或上游调价时须复核并重跑测试。不确定的工作日按较高价预估。
+
+匿名编号保存在浏览器，清除浏览数据或使用其他浏览器会产生新编号。共享出口的访问者共用短时限额。浏览器的来源检查和匿名编号都不能证明身份。异常流量可在边缘另加限流。
 
 ## 接口契约
 
@@ -53,11 +55,14 @@ node scripts/preview.mjs --demo
 | 路径 | material | 最大输出 token |
 | --- | --- | ---: |
 | `/api/quota` | 空对象 | 0 |
-| `/api/analyze` | `query` 和至多 8 个候选的字形、义项、地区、例句与缺音标记 | 2500 |
+| `/api/expand` | `query` 与可选的 `context`，返回最多 5 个语境，选定语境只返回 1 个。两种语言的检索词总数至多 18。 | 900 |
+| `/api/analyze` | `query` 和至多 8 个候选的字形、义项、地区、例句与缺音标记。最多增加 2 个建议词。 | 3200 |
 | `/api/example` | `query`、`word`、`meaning`、`sourceText`，最后一项为空时才创作新例句 | 650 |
 | `/api/chat` | `query`、`question`、至多 8 个结果、最近 4 轮和去重信息 | 1800 |
 
-成功返回 `quota` 和可选的 `result`。额度中包含 `day`、`preview`、`limited` 和 `lookup`、`chat` 两组 `left/limit`。错误返回 `error` 代码，已知额度时一并返回 `quota`。无效材料返回 400，来源拒绝 403，重复编号 409，限额 429，上游结果不可用 502，配置或计量服务不可用 503。详见[请求校验与结算](service.mjs)和[网关用例](../tests/gateway.test.mjs)。
+除 `quota` 外，每个任务都能携带可选的 `context`。例如查「看」后选择「看书」，请求保留原词 `query`，并把「看书」作为 `context`。扩展词会进入真实词典检索，模型辨析返回的义项编号必须出自当前候选。
+
+成功返回 `quota` 和可选的 `result`。额度包含 `day`、`preview`、`limited` 和以分计的 `budget.limitFen`、`budget.remainingFen`。没有余额时 `limited` 为真，具体请求也可能因预留不足返回 `budget`。错误返回 `error` 代码，已知额度时一并返回 `quota`。无效材料返回 400，来源拒绝 403，重复编号 409，限额 429，上游结果不可用 502，配置或计量服务不可用 503。详见[请求校验与结算](service.mjs)和[网关用例](../tests/gateway.test.mjs)。
 
 计量库使用按日加盐的 HMAC 标识浏览器和出口地址，只保存日期、处理后的标识、操作类型、随机请求编号、时间、用量与状态。次日首次成功预留时清理更早日期的记录。代码不将搜索词、对话正文、模型答复或原始地址写入计量库。托管平台的请求日志另受平台设置控制。
 
@@ -67,4 +72,4 @@ node scripts/preview.mjs --demo
 
 ## English
 
-Use `gateway/public.mjs` for a Pages front end and `gateway/worker.mjs` for a separate invitation-only site. Bind a dedicated D1 database as `DB`, apply `gateway/schema.sql`, and set the provider and quota secrets at runtime. The public Worker requires the exact front-end `SITE_ORIGIN`. Compile the public site with `--api-origin` followed by its HTTPS Worker origin. No secret is embedded in the build. The invitation Worker requires `TRIAL_INVITE` and an `ASSETS` binding with Worker-first routing. Both enforce the limits above. Use `--demo` to test without provider credentials or charges.
+Use `gateway/public.mjs` for a Pages front end and `gateway/worker.mjs` for a separate invitation-only site. Bind a dedicated D1 database as `DB`, apply `gateway/schema.sql`, and set the provider and quota secrets at runtime. The public Worker requires the exact front-end `SITE_ORIGIN`. Compile the public site with `--api-origin` followed by its HTTPS Worker origin. No secret is embedded in the build. The invitation Worker requires `TRIAL_INVITE` and an `ASSETS` binding with Worker-first routing. Both share the same accounting logic. By default, all model tasks share a daily CNY 5 budget per database (UTC+8) and a 30-call rolling minute limit per network address. A first active lookup runs expansion, dictionary retrieval and sense review. Reloading a shared URL runs dictionary lookup only. Use `--demo` to test without provider credentials or charges.

@@ -8,9 +8,12 @@
   if (!service) {
     byId("aiSettings").hidden=true;
     byId("enhance").hidden=true;
+    byId("privacy").hidden=true;
     byId("toggleTheme").parentElement.classList.add("no-service");
   }
-  const modelSession = () => !!service;
+  // The loopback demo can answer only its fixtures. Other searches stay dictionary-only.
+  const demoQueries=local && local.dataset.examples?new Set(local.dataset.examples.split(",").map(decodeURIComponent)):null;
+  const modelSession = request => !!service && (!demoQueries || demoQueries.has(request?.context || request?.query));
   const trimText = (s,n) => typeof s === "string" ? s.trim().slice(0,n) : "";
   const modelCache = new Map(), pendingModels = new Map();
   let chatState = null, quota = null, visitor = "", quotaStamp = 0;
@@ -25,32 +28,32 @@
     return visitor;
   }
   function updateQuota(next,serial) {
-    if (!next || serial < quotaStamp) return;
+    if (!next?.budget || serial < quotaStamp) return;
     quotaStamp = serial;
     quota = next;
-    const counter = kind => next[kind].left+" / "+next[kind].limit;
-    byId("quotaLookup").textContent = counter("lookup");
-    byId("quotaChat").textContent = counter("chat");
-    byId("chatQuota").textContent = "今日还可追问 "+next.chat.left+" 次";
-    byId("keyStatus").textContent = next.limited ? "本站今日 AI 额度已用完，仍可查词和听读音。" :
-      (next.preview ? "本地示例，额度仅用于预览。" : "显示此浏览器今日剩余次数。");
-    byId("previewNote").hidden = !next.preview;
-    if (next.preview) {
-      byId("quotaLabel").textContent="示例额度";
-      byId("quotaPolicy").textContent="试试搜索框下方的四个词。AI 答复使用离线样例，不会调用 DeepSeek。";
+    const {limitFen,remainingFen}=next.budget;
+    const money=fen=>"¥"+(fen/100).toFixed(2);
+    byId("quotaBalance").textContent=remainingFen===0 && !next.limited?"< ¥0.01":money(remainingFen);
+    byId("quotaLimit").textContent=money(limitFen);
+    byId("chatQuota").textContent=next.preview?"离线示例":next.limited?"今日预算已用完":"";
+    byId("keyStatus").textContent=next.limited?"今日 AI 预算已用完，仍可查词和听读音。":
+      next.preview?"离线样例模拟用量，不产生实际费用。":"含进行中请求的预留费用，实际费用以账单为准。";
+    byId("previewNote").hidden=!next.preview;
+    byId("quotaLabel").textContent=next.preview?"示例预算":"预算";
+    if(next.preview) {
+      byId("quotaPolicy").textContent="点选搜索框下方的示例可体验完整流程。";
+      byId("privacy").textContent="本地演示 · AI 使用离线样例";
     }
   }
   const apiErrors = {
-    daily:"今日这项额度已用完，北京时间零点后可再使用。",
-    budget:"本站今日 AI 额度已用完，仍可使用基础词典。",
-    network_limit:"当前网络的日额度已达上限。",
+    budget:"剩余预算不足以完成这次请求，仍可查词和听读音。",
     rate:"请求太快了，请稍后再试。",
     denied:"这个页面暂时不能访问 AI 服务。",
     invalid:"内容过长或格式不合适，请简短一些。",
     duplicate:"这次请求已处理，请刷新额度。",
     unavailable:"AI 服务暂不可用，仍可使用基础词典。",
-    provider:"DeepSeek 暂未返回可用结果，本次不扣个人额度。",
-    preview:"这项操作暂无离线样例。可试试「充电宝」「睡觉」「看电影」「休息」的 AI 辨析。",
+    provider:"DeepSeek 暂未返回可用结果，保留词典结果。",
+    preview:"这个词暂未配置离线样例。",
   };
   let requestNumber = 0;
   async function gatewayCall(task,material,signal) {
@@ -71,8 +74,8 @@
         // A later request can finish before this one has been settled.
         if (!byId("refreshQuota").disabled) refreshQuota();
       } else updateQuota(body.quota,serial);
-      if (!response.ok) throw Error(apiErrors[body.error] || apiErrors.unavailable);
-      if (!body.quota || (task!=="quota" && !body.result)) throw Error(apiErrors.unavailable);
+      if (!response.ok) throw Object.assign(Error(apiErrors[body.error] || apiErrors.unavailable),{code:body.error});
+      if (!body.quota?.budget || (task!=="quota" && !body.result)) throw Error(apiErrors.unavailable);
       return body.result;
     });
   }
@@ -123,39 +126,57 @@
   }
   function AIchoices(state) {
     if (!state.analysis) return;
-    const rows = new Map(state.analysis.items.map(r=>[key(r.word),r]));
+    const rows=new Map(state.analysis.items.map(r=>[key(r.word),r]));
     for (const card of state.cards) {
-      const row = rows.get(key(card.word));
-      if (row) applyDecision(card,row,state.sent.get(key(card.word)));
+      const row=rows.get(key(card.word));
+      if (!row) continue;
       rows.delete(key(card.word));
+      if (row.fit==="no") {card.rejected=true;continue;}
+      if (usable(row)) applyDecision(card,row,state.sent.get(key(card.word)));
     }
     for (const row of rows.values()) {
       if (!usable(row)) continue;
-      const card = candidate(new Map(),row.word);
-      card.dictionaryEntries = state.hk.value?.byForm.get(key(row.word)) || [];
-      // A headword match alone cannot establish synonymy.
+      const card=candidate(new Map(),row.word);
+      card.dictionaryEntries=state.hk.value?.byForm.get(key(row.word)) || [];
       setEvidence(card,state.reference);
       for (const e of card.dictionaryEntries) source(card,hkSource(e,row.word));
       applyDecision(card,row,null);
-      state.cards.push(card);
+      if (card.reviewed) state.cards.push(card);
     }
-    state.cards.sort(compareCards);
+    state.hasReviewed=state.cards.some(c=>c.reviewed);
   }
   function applyDecision(card,row,sent) {
-    const supplied = new Set(sent?.evidence.map(s=>s.id));
-    const ids = row.ids.filter(id=>supplied.has(id) &&
+    const supplied=new Set(sent?.evidence.map(s=>s.id) || []);
+    const ids=row.ids.filter(id=>supplied.has(id) &&
       (id.startsWith("d")?card.senses.has(id.slice(1)):card.groups.has(id.slice(1))));
-    const confirmed = usable(row), modelOnly = !sent && !card.support?.ids.length;
-    const meanings = modelOnly ? [row.meaning || row.usage || card.word] : [];
-    const decision = {...row,ids,meaningIds:modelOnly?["m0"]:[],byId:new Map(),primary:ids[0] || (modelOnly?"m0":undefined)};
-    const scope = modelOnly ? "模型补充的说法，未核实词典义项。" :
-      ids.length ? "模型结合已列出的词典义项作出判断。" : "模型建议，请对照原释义。";
-    card.ai = {spoken:confirmed?row.spoken:null,written:confirmed?row.written:null,proposed:!sent,modelOnly,
-      pending:!confirmed,usage:confirmed?row.usage:"",assessment:scope,meanings,
-      reading:confirmed&&!readingFor(card).main.size?row.jyutping:"",example:row.example,translation:row.translation,
+    if (card.guide && ids.length && !ids.includes("d"+card.guide.sense) && !ids.includes("g"+card.guide.sense)) return;
+    const modelOnly=!ids.length && !card.guide;
+    // Missing or foreign IDs must not erase a dictionary sense already found.
+    // An unverified suggestion is useful only when no supporting sense was available.
+    if (modelOnly && (supplied.size || card.support?.ids.length)) return;
+    if (modelOnly && !row.meaning && !row.usage) return;
+    if (!card.guide) {
+      // A reviewed word is not proof for all its dictionary meanings.
+      const selectedGroups=ids.filter(id=>id[0]==="g").map(id=>card.groups.get(id.slice(1)));
+      for(const [id,s] of card.senses) {
+        s.sameSpelling=!ids.includes("d"+id) && !selectedGroups.some(g=>confirmsSense(s.entry,s.idx,g));
+      }
+      for(const [id,g] of card.groups) if (!ids.includes("g"+id) &&
+        ![...card.senses.values()].some(s=>!s.sameSpelling && confirmsSense(s.entry,s.idx,g))) card.groups.delete(id);
+    }
+    const meanings=modelOnly?[row.meaning || row.usage || card.word]:[];
+    const decision={...row,ids,meaningIds:modelOnly?["m0"]:[],byId:new Map(),primary:ids[0] || (modelOnly?"m0":undefined)};
+    card.reviewed=true;
+    const assessment=modelOnly?"模型建议，所选用法缺少已核对的词典义项。":"DeepSeek 结合所选语境和词典义项比较用法。";
+    card.ai={spoken:row.spoken,written:row.written,proposed:!sent,modelOnly,usage:row.usage,assessment,meanings,
+      reading:!readingFor(card).main.size?row.jyutping:"",example:row.example,translation:row.translation,
       sourceText:sent?.example || ""};
     rankCandidate(card,decision);
-    if (confirmed && !card.ai.usage) card.ai.usage=row.usage;
+    if (!card.ai.usage) card.ai.usage=row.usage;
+    if (ids.length || modelOnly) {
+      card.ai.spoken??=row.spoken;
+      card.ai.written??=row.written;
+    }
   }
   function usable(d) {return d?.fit==="yes" || d?.fit==="context";}
 
@@ -167,16 +188,17 @@
   function applyDraft(unit,draft) {
     if (!draft || !draft.translation) return false;
     if (unit.example) {
-      if (unit.example.data.text!==draft.sourceText) return false;
+      if (unit.example.data.text!==draft.sourceText || (draft.example && draft.example!==draft.sourceText)) return false;
       originalTranslation(unit.example,draft.translation);
       return true;
     }
+    if (draft.sourceText && draft.sourceText===draft.example) return false;
     if (!draft.example || !matchesForm(draft.example,unit.card.word) || !sentencePunctuation.test(draft.example)) return false;
     setSlotExample(unit,{text:draft.example,cn:draft.translation,provider:"ai",basis:"DeepSeek 自拟例句及译文"});
     return true;
   }
   function sampleMaterial(unit,sourceText="") {
-    return {query:unit.card.query,word:unit.card.word,meaning:trimText(unit.meaning ||
+    return {...unit.card.request,word:unit.card.word,meaning:trimText(unit.meaning ||
       (unit.sense && lines(unit.sense.def.yue)) || unit.card.ai?.usage,160),sourceText};
   }
   function comparisonTranslation(view) {
@@ -196,7 +218,7 @@
   }
   function offerSample(unit,state,id) {
     if (unit.example?.data.cn || unit.controls.childElementCount) return;
-    if (!service) {
+    if (!modelSession(state.request)) {
       if (!unit.example) unit.slot.replaceChildren(node("p","meta","暂无可靠例句。"));
       return;
     }
@@ -204,7 +226,7 @@
     const button=node("button","textbutton",sourceText?"AI 补译":"AI 补例句");
     const message=node("span","meta");
     message.setAttribute("role","status");
-    button.type="button";button.title="使用 1 次辨析额度";
+    button.type="button";button.title="使用全站共享 AI 预算";
     unit.controls.append(button,message);
     button.addEventListener("click",async()=>{
       state.edits++;
@@ -227,14 +249,14 @@
     byId("question").value="";byId("chatStatus").textContent="";byId("askButton").disabled=false;
   }
   function updateChat(state) {
-    if (!service || state.signal.aborted) return;
-    if (chatState?.ctl!==state.ctl) chatState={query:state.query,ctl:state.ctl,history:[],usedExamples:new Set(),busy:false};
+    if (!modelSession(state.request) || state.signal.aborted) return;
+    if (chatState?.ctl!==state.ctl) chatState={...state.request,ctl:state.ctl,history:[],usedExamples:new Set(),busy:false};
     chatState.cards = state.views.slice(0,8).map(view => {
       for (const text of view.card.shownExamples || []) chatState.usedExamples.add(text);
       const row=evidenceRow(view);
       const first=view.units?.[0]?.example?.data;
       return {word:row.word,meanings:row.evidence.map(e=>e.gloss).slice(0,2),reading:[...readingFor(view.card).main.keys()].slice(0,2),
-        example:row.example,source:first?exampleProviders[first.provider]:"",usage:view.card.ai?.usage || ""};
+        example:row.example,source:first?exampleProviders[first.provider]:"",usage:view.card.guide?.usage || view.card.ai?.usage || ""};
     });
     byId("chat").hidden=false;
   }
@@ -297,7 +319,7 @@
     const request=chatExampleRequest(question,s.history.at(-1));
     if ((request.count || 0)>8) throw Error("一次最多请求 8 条新例句。");
     const history=s.history.slice(-4).map(t=>({question:t.question,answer:trimText(t.answer,600)}));
-    const reply=await askModel("chat",{query:s.query,results:s.cards,history,question,
+    const reply=await askModel("chat",{query:s.query,context:s.context,results:s.cards,history,question,
       previouslyShown:[...s.usedExamples].slice(-8).map(t=>trimText(t,110)),request},s.ctl.signal);
     const known=new Set([...s.usedExamples].map(chatSentenceKey));
     const rows=[];

@@ -12,9 +12,6 @@ database_id = "REPLACE_WITH_THE_D1_DATABASE_ID"
 
 [vars]
 SITE_ORIGIN = "https://zhouyang0694.github.io"
-DAILY_LOOKUP_LIMIT = "10"
-DAILY_CHAT_LIMIT = "5"
-DAILY_NETWORK_LIMIT = "45"
-PER_MINUTE_LIMIT = "6"
-DAILY_CALL_LIMIT = "150"
-DAILY_TOKEN_LIMIT = "300000"
+# All tasks and visitors share a calendar-day budget in fen (Beijing time).
+DAILY_BUDGET_FEN = "500"
+PER_MINUTE_LIMIT = "30"

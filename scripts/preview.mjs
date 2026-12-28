@@ -5,7 +5,7 @@ import {fileURLToPath} from "node:url";
 import {join,extname,sep} from "node:path";
 import {api} from "../gateway/service.mjs";
 import {localDB} from "./local-db.mjs";
-import {demoAnswer} from "./fixtures.mjs";
+import {demoAnswer,demoQueries} from "./fixtures.mjs";
 
 const root=await realpath(fileURLToPath(new URL("../docs",import.meta.url)));
 const port=Number(process.env.PORT || 8470);
@@ -41,7 +41,8 @@ const server=createServer(async (req,res)=>{
     let data=await readFile(filename);
     if (filename===join(root,"index.html")) {
       // A demo always routes to the local fixture, even after building for Pages.
-      data=Buffer.from(data.toString().replace("<head>",'<head><meta name="dictionary-local" content="1">'));
+      const examples=demo?' data-examples="'+demoQueries.map(encodeURIComponent).join(",")+'"':"";
+      data=Buffer.from(data.toString().replace("<head>",'<head><meta name="dictionary-local" content="1"'+examples+'>'));
     }
     let status=200, part=data;
     const headers={"Content-Type":mime,"Cache-Control":"no-cache"};

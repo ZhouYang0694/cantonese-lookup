@@ -23,14 +23,14 @@
   </nav>
   <div class="glass-surface tools">
     <details id="aiSettings" class="settings">
-      <summary id="aiSummary" aria-label="今日 DeepSeek 额度" title="今日 DeepSeek 额度"><img src="./assets/deepseek.svg" width="19" height="19" alt=""><span id="quotaLabel">额度</span></summary>
+      <summary id="aiSummary" aria-label="今日 DeepSeek 预算" title="今日 DeepSeek 预算"><img src="./assets/deepseek.svg" width="19" height="19" alt=""><span id="quotaLabel">预算</span></summary>
       <section class="settings-panel">
-        <h2>今日 AI 额度</h2>
-        <div class="quota-line">辨析与例句 <strong id="quotaLookup">—</strong></div>
-        <div class="quota-line">继续追问 <strong id="quotaChat">—</strong></div>
+        <h2>今日 AI 预算</h2>
+        <div class="quota-line">剩余可用 <strong id="quotaBalance">—</strong></div>
+        <div class="quota-line">全站共享 <strong id="quotaLimit">—</strong></div>
         <p id="keyStatus" class="meta" role="status"></p>
-        <p>北京时间零点重置。查词典和播放读音不限次。<span id="quotaPolicy">只有主动使用 AI 才会把相应内容交给 DeepSeek。</span></p>
-        <button id="refreshQuota" class="textbutton" type="button">刷新额度</button>
+        <p>北京时间零点重置。查词典和播放读音不限次。<span id="quotaPolicy">输入词语后主动查询，词语和候选义项会发给 DeepSeek 辨析。</span></p>
+        <button id="refreshQuota" class="textbutton" type="button">刷新预算</button>
       </section>
     </details>
     <button type="button" id="toggleTheme" class="theme-toggle" aria-label="切换深色模式">
@@ -54,9 +54,11 @@
   <nav class="suggestions" aria-label="试试这些词" id="suggestions">
     <span>试试看</span>
     <a data-word href="?q=充电宝">充电宝</a>
+    <a data-word href="?q=看">看</a>
     <a data-word href="?q=看电影">看电影</a>
     <a data-word href="?q=休息">休息</a>
     <a data-word href="?q=睡觉">睡觉</a>
+    <span class="privacy" id="privacy">主动查词时由 DeepSeek 辨析</span>
   </nav>
   <noscript>查词和播放需要启用 JavaScript。</noscript>
   <section class="home-entry" id="homeEntry" aria-labelledby="homeWord">
@@ -81,7 +83,7 @@
     <div class="home-foot">
       <a id="homeSearch" data-word href="?q=睡觉">查看「睡觉」的其他说法 <span aria-hidden="true">→</span></a>
       <details class="home-sources"><summary>示例来源</summary>
-        <p>维基词典将<a href="https://en.wiktionary.org/wiki/瞓覺覺豬#Chinese" target="_blank" rel="noopener noreferrer">「瞓覺覺豬」</a>列作粤语儿童用语。搜「训觉觉猪」也能找到它。两个「覺」在这里分别变调为 <code>gaau4</code> 和 <code>gaau1</code>。</p>
+        <p>维基词典将<a href="https://en.wiktionary.org/wiki/瞓覺覺豬#Chinese" target="_blank" rel="noopener noreferrer">「瞓覺覺豬」</a>列作粤语儿童用语。搜「训觉觉猪」也能找到它。整词记录中两个「覺」分别读 <code>gaau4</code> 和 <code>gaau1</code>。<a href="https://cantonese.org/search.php?q=覺" target="_blank" rel="noopener noreferrer">CC-Canto</a> 还收了三字词「覺覺豬」的 <code>gaau4 gaau2 zyu1</code>。<a data-word href="?q=瞓覺覺豬">查看读音依据和异读</a>。</p>
         <p>试听按四个香港录音音节拼读，波形取自同一段音频。<a href="https://github.com/jyutnet/jyutnet-cantonese-syllables" target="_blank" rel="noopener noreferrer">粵音資料集叢</a> · <a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hans" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>。例句和译文为本站自拟。</p>
       </details>
     </div>
@@ -92,7 +94,7 @@
       <div id="heading" class="heading" aria-live="polite"></div>
       <div class="result-actions">
         <button class="textbutton trace-button" id="toggleTrace" aria-expanded="false" aria-controls="searchInfo" type="button">检索过程</button>
-        <button type="button" class="glass-surface enhance" id="enhance" disabled><img src="./assets/deepseek.svg" width="18" height="18" alt=""><span id="enhanceLabel">AI 辨析</span></button>
+        <button type="button" class="glass-surface enhance" id="enhance" hidden><img src="./assets/deepseek.svg" width="18" height="18" alt=""><span id="enhanceLabel">AI 辨析</span></button>
       </div>
     </div>
     <div id="searchInfo" hidden>
@@ -120,11 +122,11 @@
 <section id="methodPage" hidden aria-labelledby="methodTitle">
   <h1 id="methodTitle"><span>查询原理</span><span lang="en">How it works</span></h1>
   <div class="method-intro">
-    <p>以「充电宝」为例，点选任一步骤查看细节。</p>
+    <p>以「充电宝」为例，选中节点查看细节。</p>
     <a data-word href="?q=充电宝">查一次「充电宝」 →</a>
   </div>
   <div class="flow" role="group" aria-label="从输入到回答的查词步骤">
-    <button type="button" class="flow-node" data-step="normalize" aria-pressed="true"><b>充电宝</b><small>输入普通话</small></button>
+    <button type="button" class="flow-node" data-step="normalize" aria-pressed="true"><b>充电宝</b><small>原词检索与双语扩展</small></button>
     <svg viewBox="0 0 600 32" preserveAspectRatio="none" class="fork" aria-hidden="true"><path d="M300 1v5q0 10-10 10H110q-10 0-10 10v5M300 1v30M300 6q0 10 10 10h180q10 0 10 10v5"/></svg>
     <div class="route-row">
       <button type="button" class="flow-node" data-step="dictionary"><b>《粤典》</b><small>查词头和索引</small></button>
@@ -132,19 +134,19 @@
       <button type="button" class="flow-node" data-step="regional"><b>维基词典</b><small>核对地区用法</small></button>
     </div>
     <svg viewBox="0 0 600 32" preserveAspectRatio="none" class="fork merge" aria-hidden="true"><path d="M300 1v5q0 10-10 10H110q-10 0-10 10v5M300 1v30M300 6q0 10 10 10h180q10 0 10 10v5"/></svg>
-    <button type="button" class="flow-node" data-step="rank"><b>合并与排序</b><small>区分词义和语境</small></button>
+    <button type="button" class="flow-node" data-step="rank"><b>核对后排序</b><small>匹配词义和语境</small></button>
     <svg viewBox="0 0 600 32" preserveAspectRatio="none" class="fork" aria-hidden="true"><path d="M300 1v5q0 10-10 10H160q-10 0-10 10v5"/><path stroke-dasharray="3 4" d="M300 6q0 10 10 10h130q10 0 10 10v5"/></svg>
     <div class="route-row">
       <button type="button" class="flow-node" data-step="pronounce"><b>尿袋</b><small lang="yue-Latn">niu6 doi2</small></button>
-      <button type="button" class="flow-node" data-step="model"><b>AI 辨析与追问</b><small>按需使用</small></button>
+      <button type="button" class="flow-node" data-step="model"><b>用法与例句</b><small>可继续追问</small></button>
     </div>
   </div>
   <div id="stepDetails" aria-live="polite" aria-atomic="true">
-    <section id="normalize"><h2>整理输入</h2>
-      <p>保留输入的原文，另外生成搜索用的写法。匹配时统一繁简字、英文大小写和中英文之间的空格。「充电宝」和「充電寶」对应相同的候选，「做 gym」也能查到「做gym」。</p>
+    <section id="normalize"><h2>原词与扩展词一起查</h2>
+      <p>查「充电宝」时，词典先查原词。启用 DeepSeek 的站点还会同时扩展普通话和粤语说法，例如用「移动电源」反查，用「尿袋」查粤语词头。遇到多义词，可以选择具体情景。</p>
     </section>
     <section id="dictionary" hidden><h2>反查对应说法</h2>
-      <p>《粤典》收录粤语词头、释义、读音和原句。用普通话反查索引找到候选后，继续核对具体义项。索引包含机器辅助的对应关系，遇到疑问可以点词头旁的「典」看原始记录。</p>
+      <p>《粤典》收录粤语词头、释义、读音和原句。用普通话反查索引找到候选后，继续核对具体义项。索引包含机器辅助的对应关系，遇到疑问可以展开「查看依据」看原始记录。</p>
     </section>
     <section id="wordnet" hidden><h2>通过词义找同义词</h2>
       <p>普通话词网和香港粤语词网有一部分词共用义项编号。用同一个编号找到两边的表达，可以补充字面不同的说法。词网未收录时，仍会显示其他来源的结果。</p>
@@ -153,16 +155,16 @@
       <p>查词时联网读取维基词典的地区表，核对香港、广州和澳门等地的记录。本地结果可以先读，联网失败时保留已有证据。未标地区的词条不会被自动归到香港。</p>
     </section>
     <section id="rank" hidden><h2>为什么先显示「尿袋」</h2>
-      <p>合并同一义项的不同写法，再按词义证据排序。「尿袋」在这里指给电子设备充电的移动电源。选择 AI 辨析后还会参考语境和口语常用程度。打开词头旁的问号可查看评分依据。</p>
+      <p>合并同一义项的不同写法，再按词义证据排序。「尿袋」在这里指给电子设备充电的移动电源。常用度只用于比较语义合适的说法。词条下方保留核对依据。</p>
     </section>
     <section id="pronounce" hidden><h2>读音和例句从哪里来</h2>
-      <p>先找与当前义项相符的整词粤拼。播放时按声调拼接香港录音，缺音时用合成音。原句优先取自《粤典》，再查 Tatoeba。译文和原句分别标明来源，其他说法展开后再补充例句。</p>
+      <p>先找与当前义项相符的整词粤拼。播放时按声调拼接香港录音，缺音时用合成音。原句优先取自《粤典》，再查 Tatoeba。译文和原句分别标明来源，展开「查看依据」可核对原句和补译。</p>
     </section>
     <section id="model" hidden><h2>让 DeepSeek 帮忙辨析</h2>
-      <p>主动点「AI 辨析」才会比较口语、书面语和具体用法。模型提出的说法与词典来源分别标注，常用程度只作参考。辨析、补例句和补译每次各用一份辨析额度。追问单独计算。</p>
+      <p>主动查询时，模型按语境复核候选，辨别同形异义词，并补充常用度建议与例句。读音优先参考当前词义的整词记录。自动辨析和追问共享全站每日预算，预算不足时仍可使用词典。</p>
     </section>
   </div>
-  <p class="method-note">查词会请求维基词典和 Tatoeba 等公开资料。使用 AI 时，搜索词、必要的词条片段或追问上下文会发送至模型服务。请勿输入私人信息。</p>
+  <p class="method-note">查词会请求维基词典和 Tatoeba 等公开资料。启用 AI 的站点会在主动查词时调用 DeepSeek，搜索词、必要的词条片段或追问上下文会发送至模型服务。请勿输入私人信息。</p>
   <a class="back-to-query" href="./" id="backToQuery">← 返回查词</a>
 </section>
 
@@ -176,13 +178,13 @@
   <section id="credits" hidden>
     <h2>数据来源与使用说明</h2>
     <p id="inventory">《粤典》发布版与普通话索引按需载入，维基词典和 Tatoeba 在查词时联网核对。</p>
-    <p>词义匹配分是对现有证据的估计。口语、书面的使用频率属模型判断，没有实测词频的含义。展开各条的来源可以核对释义、读音和例句。</p>
-<p>每条粤拼旁列出来源。同一读音合并展示，词头说明里可查看其他义项或尚待核对的读音。地区词表和维基词典的粤拼在搜索时联网查询。<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hans" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></p>
+    <p>用法和常用度来自本站用法建议或模型估计。展开词卡下方的「查看依据」，可核对当前义项、粤拼和例句来源。</p>
+<p>同一读音合并展示，词卡的依据里可查看其他义项或尚待核对的读音。地区词表和维基词典的粤拼在搜索时联网查询。<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hans" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></p>
 <p>粤语估读按所选粤拼和声调拼接香港人录制的音节。录音经过留白裁切、音量调整、保调变速和压缩。缺少真人录音的音节优先使用预制合成音，自动注音和实际连读仍需结合语境。录音来源为「粵音資料集叢」，采用 <a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hans" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>。<a href="https://github.com/jyutnet/jyutnet-cantonese-syllables" target="_blank" rel="noopener noreferrer">原始录音与项目说明</a></p>
 <p>英文采用英式参考音。Cori 神经语音以 Cori Samuel 的有声书录音训练，在本机按显示音标合成。英文词库未收录的拼写会用英文字母名作为参考。混写词按原顺序播放粤语和英语。<a href="https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_GB/cori/medium/MODEL_CARD" target="_blank" rel="noopener noreferrer">Piper Cori 模型说明</a> · <a href="https://www.openslr.org/109/" target="_blank" rel="noopener noreferrer">NVIDIA Hi-Fi TTS 训练语料（CC BY 4.0）</a></p>
 <p>自动粤拼使用 ToJyutping，英音使用预制音标和本机运行的 Piper Cori 模型。<a href="./licenses/index.html">第三方材料、修改说明与完整许可</a></p>
 <p>《粤典》释义和原例 © 香港辭書有限公司。版權持有人以《Non-Commercial Open Data License》授權發佈。普通话反查采用 wordshk-tools 发布包的机器辅助索引，词卡会标明仅有该索引支持的对应关系。<a href="https://github.com/AlienKevin/wordshk-tools/tree/1805a211a870adc2e129c506e92041952bf435fd" target="_blank" rel="noopener noreferrer">反查索引版本</a> · <a href="https://words.hk/base/about/" target="_blank" rel="noopener noreferrer">《粤典》鸣谢</a>。整词粤拼词表属公有领域。整词发音优先使用已获授权的香港音节录音。<a href="https://words.hk/faiman/analysis/wordslist/" target="_blank" rel="noopener noreferrer">《粤典》词表</a> · <a href="https://words.hk/base/hoifong/" target="_blank" rel="noopener noreferrer">完整词典条款</a></p>
-<p>真实语料引用 Tatoeba，出处图标保留原作者与译者署名。缺译文时，DeepSeek 补译会单独标注。<a href="https://creativecommons.org/licenses/by/2.0/fr/" target="_blank" rel="noopener noreferrer">CC BY 2.0 FR</a> · <a href="https://github.com/deepseek-ai/awesome-deepseek-integration/blob/main/docs/_logo%20svg/ICON.svg" target="_blank" rel="noopener noreferrer">DeepSeek 官方标志</a></p>
+<p>真实语料引用 Tatoeba，词卡依据中保留原作者与译者署名。缺译文时，DeepSeek 补译会单独标注。<a href="https://creativecommons.org/licenses/by/2.0/fr/" target="_blank" rel="noopener noreferrer">CC BY 2.0 FR</a> · <a href="https://github.com/deepseek-ai/awesome-deepseek-integration/blob/main/docs/_logo%20svg/ICON.svg" target="_blank" rel="noopener noreferrer">DeepSeek 官方标志</a></p>
 <p>词义通过两个词网共有的 ILI 编号匹配。粤语词网由 Joanna Ut-Seong Sio 与 Luís Morgado da Costa 编制，主要记录香港粤语。<a href="https://github.com/lmorgadodacosta/CantoneseWN" target="_blank" rel="noopener noreferrer">Cantonese Wordnet</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · <a href="https://bond-lab.github.io/cow/" target="_blank" rel="noopener noreferrer">Chinese Open Wordnet 1.1</a></p>
 <details><summary>词典、词网与繁简转换数据的许可原文</summary><p>英语义项词来自 Princeton WordNet 3.0。繁简查询键从 OpenCC 字表整理。<a href="https://wordnet.princeton.edu/" target="_blank" rel="noopener noreferrer">Princeton WordNet</a> · <a href="https://github.com/BYVoid/OpenCC" target="_blank" rel="noopener noreferrer">OpenCC</a></p><pre id="licenses"></pre></details>
   </section>

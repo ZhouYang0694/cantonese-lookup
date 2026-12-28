@@ -92,14 +92,16 @@
     closeTip();e.preventDefault();
   });
   window.addEventListener("resize",placeTip);
-  function frequencyMeters(ai) {
-    const row = node("div","meters");
-    const labels = ["","极少用","较少用","偶尔用","常用","很常用"];
-    for (const [label,score] of [["口语",ai?.spoken],["书面",ai?.written]]) {
-      if (score) row.append(node("span","",label+labels[score]));
-    }
-    if (row.childElementCount) row.append(infoTip("ai","常用程度估计",node("p","","由 DeepSeek 估计，不代表实测词频。")));
-    else row.hidden = true;
+  function frequencyMeters(card) {
+    const row=node("div","meters"),info=card.guide || card.ai;
+    const labels=["","极少用","较少用","偶尔用","较常用","很常用"];
+    if (info?.spoken || info?.written) {
+      for (const [name,value] of [["口语",info.spoken],["书面",info.written]]) {
+        const item=node("span","meter");
+        item.append(node("span","",name),node("b","",labels[value] || "资料不足"));
+        row.append(item);
+      }
+    } else row.append(node("span","",card.assessing?"用法辨析中…":"常用度资料不足"));
     return row;
   }
   function key(s) {
@@ -589,7 +591,7 @@
     if (exact) return recordReadings(exact);
     return [...new Set(entry.variants.filter(v=>key(v.w)===key(word)).flatMap(recordReadings))];
   }
-  const readingNames={words:"《粤典》",list:"粤典词表",net:"香港粤语词网",wiki:"维基词典",ai:"DeepSeek 补音",compound:"据粤典拼合"};
+  const readingNames={words:"《粤典》",list:"粤典词表",net:"香港粤语词网",wiki:"维基词典",ai:"DeepSeek 补音",compound:"据粤典拼合",cc:"CC-Canto",variant:"据儿语异读拼合"};
   function addReading(map,value,proof) {
     if (!validReading.test(value)) return;
     if (!map.has(value)) map.set(value,[]);
@@ -631,7 +633,7 @@
       for (const value of (exact?[exact]:forms).flatMap(([,rs])=>rs)) {
         const syllables=value.split(" ").length;
         const alignment=/^\p{Script=Han}+$/u.test(word) && [...word].length!==syllables?" · 原记录有 "+syllables+" 个音节，与词头字数不同。":"";
-        const proof={kind:"net",group,detail:(scoped?"香港粤语词网整词粤拼":"香港粤语词网词形记录")+" · "+group.key+
+        const proof={kind:"net",group,scoped,detail:(scoped?"香港粤语词网整词粤拼":"香港粤语词网词形记录")+" · "+group.key+
           (group.english.length?" · "+group.english.join("、"):"")+alignment,link:["香港粤语词网原始词库",wordnetUrl+"/blob/master/cantown.xml"]};
         if (!scoped) {
           unscoped.push({value,proof,separate:!!group.english.length && hints.size>0});
@@ -650,7 +652,7 @@
       const matched=block.glosses.some(gloss=>hints.has(gloss));
       for (const {value,original} of block.readings) {
         const gloss=block.split?block.glosses.slice(0,2).join(" / "):"";
-        const proof={kind:"wiki",block,form:block.form,detail:"维基词典整词粤拼 · "+block.label+
+        const proof={kind:"wiki",block,scoped:matched,form:block.form,detail:"维基词典整词粤拼 · "+block.label+
           (matched?"（释义相符）":"（按词形收录）")+(gloss?" · "+gloss:"")+(original!==value?" · 原标 "+original:""),link:[block.form+" · "+block.label,block.url]};
         // A section can cover several senses and several pronunciations without pairing them.
         if (matched && (!elsewhere.has(value) || main.has(value) || block.readings.length===1)) addReading(main,value,proof);
@@ -681,8 +683,15 @@
       if (!hasScoped) note="这些来源按词形列音，当前词义的读音待核对。";
       else if (main.size===dictionaryValues.size && [...entries.keys()].every(e=>e.defs.length===1)) note="《粤典》在同一词义下并列收录了这些读音。";
     }
-    const modelOnly=proofs=>proofs.every(p=>p.kind==="ai");
-    return {main:new Map([...main].sort(([,a],[,b])=>Number(modelOnly(a))-Number(modelOnly(b)))),other,bySense,note};
+    if (key(word)==="觉觉猪") {
+      addReading(main,"gaau4 gaau2 zyu1",{kind:"cc",detail:"CC-Canto 收录的三字词异读",link:["CC-Canto · 覺覺豬","https://cantonese.org/search.php?q=覺"]});
+    }
+    if (card.groups.has("sample-sleep")) {
+      addReading(other,"fan3 gaau4 gaau2 zyu1",{kind:"variant",
+        detail:"将「瞓」与「覺覺豬」的第二声异读拼合，四字词主读采用整词记录。",
+        link:["CC-Canto · 覺覺豬","https://cantonese.org/search.php?q=覺"]});
+    }
+    return {main:orderReadings(word,main),other:orderReadings(word,other),bySense,note};
   }
   function audioStatus() {
     const message=node("p","audiostatus");message.setAttribute("role","status");return message;
@@ -711,30 +720,34 @@
     button.type="button";button.setAttribute("aria-pressed","false");
     button.setAttribute("aria-label","播放「"+word+"」"+reading);
     bar.append(node("code","",reading),button);
-    // Within the main help panel an inline disclosure keeps the enclosing panel open.
-    const content=node("div",""),trigger=node(insideDetails?"summary":"button","reading-source");
+    // Show the primary pronunciation's evidence just once in the card notes.
+    // A reading that belongs to another sense keeps its evidence next to that sense.
+    const content=node("div",""),trigger=insideDetails?node("summary","reading-source"):null;
     const audioCredit=audioSourceNote(button,"音频按这行粤拼播放，可在试听后查看音源。");
-    const credit=insideDetails?node("details","reading-detail"):disclosure("reading","读音来源",trigger,content);
-    if (insideDetails) credit.append(trigger,content);
-    bar.append(credit);
+    if (trigger) {
+      const credit=node("details","reading-detail");
+      credit.append(trigger,content);bar.append(credit);
+    }
     let form=word;
     button.addEventListener("click",()=>play(button,message,form,reading));
-    return {bar,button,update(proofs,other=[]) {
+    return {bar,button,content,update(proofs,other=[]) {
       form=proofs.find(p=>p.form)?.form || word;
-      const names=proofLabels(proofs),title="读音来源 · "+names;
-      trigger.textContent=names;trigger.setAttribute("aria-label",title);
-      if (!insideDetails) credit.children[1].setAttribute("aria-label",title);
+      if (trigger) {
+        const names=proofLabels(proofs);
+        trigger.textContent=names;trigger.setAttribute("aria-label","读音来源 · "+names);
+      }
       content.replaceChildren(...proofLines(proofs));
+      if (!trigger) content.prepend(node("strong","",reading));
       if (other.length) content.append(node("p","field","同一读音在其他义项或词形记录中也有收录"),...proofLines(other));
       content.append(audioCredit);
     }};
   }
   function pronunciationView(card,box,info) {
-    const list=node("div","reading-list"),notes=node("p","meta"),empty=node("p","reading-note"),message=audioStatus(),rows=new Map();
+    const list=node("div","reading-list"),empty=node("p","reading-note"),message=audioStatus(),rows=new Map();
     box.append(list);
     const latin=/[\p{Script=Latin}0-9]/u.test(card.word);
     const reference=referenceView(card,box,message);
-    box.append(notes,empty,message);
+    box.append(empty,message);
     return r=>{
       let changed=rows.size!==r.main.size;
       for (const [value,row] of rows) if (!r.main.has(value)) {
@@ -745,7 +758,7 @@
       for (const [value,proofs] of r.main) {
         if (!rows.has(value)) {rows.set(value,readingRow(card.word,value,message,{label:latin?"粤语读法":""}));changed=true;}
         const row=rows.get(value);row.update(proofs,r.other.get(value));bars.push(row.bar);
-        const credit=node("div","");credit.append(node("strong","",value),...proofLines(proofs));credits.push(credit);
+        credits.push(row.content);
         for (const p of proofs) if (p.link) source(card,p.link);
       }
       if (changed || bars.some((bar,i)=>list.children[i]!==bar)) {
@@ -756,7 +769,6 @@
         for (const [i,bar] of bars.entries()) if (list.children[i]!==bar) list.insertBefore(bar,list.children[i] || null);
       }
       const hidden=[...card.senses.values()].filter(s=>s.sameSpelling);
-      const hiddenSounds=new Set(hidden.flatMap(s=>entryReadings(s.entry,card.word)));
       const extra=new Map();
       for (const [value,proofs] of r.other) {
         if (r.main.has(value)) continue; // This row already lists the differently scoped evidence in its source panel.
@@ -775,10 +787,9 @@
       if (r.main.size || extra.size) credits.push(node("p","meta","每个粤拼按钮按选定的音节和声调播放。"));
       if (playing && info.contains(playing.button)) stopAudio();
       info.replaceChildren(...credits);
-      const more=extra.size>0 || [...hiddenSounds].some(v=>!r.main.has(v));
-      notes.textContent=[r.note,more?"其他词义和读音见词头旁的「?」。":""].filter(Boolean).join(" ");
+      if (r.note) info.prepend(node("p","meta",r.note));
       reference(latin || !r.main.size);
-      empty.textContent=r.main.size || latin?"":(more?"当前义项暂无已核实的粤拼":"暂无词条来源的粤拼");
+      empty.textContent=r.main.size || latin?"":(extra.size?"当前义项暂无已核实的粤拼":"暂无词条来源的粤拼");
     };
   }
   const sentencePunctuation=/[。！？!?]|[.](?:[”’」』])?$/;
@@ -823,7 +834,7 @@
       if (reads.length) {
         const group=node("div","sense-readings"),message=audioStatus();
         const label=reads.length>1 && entry.defs.length>1?"词条读音":"此义读";
-        const rows=reads.map(value=>readingRow(card.word,value,message,{label,insideDetails:!!s.sameSpelling}));
+        const rows=reads.map(value=>readingRow(card.word,value,message,{label,insideDetails:true}));
         group.append(...rows.map(row=>row.bar),message);section.append(group);
         readingUpdates.push(r=>{
           group.hidden=!r.bySense && reads.every(value=>r.main.has(value) && !r.other.has(value));
@@ -899,84 +910,40 @@
       unit.senseAliases=[...names[i]].filter(a=>a && a!==key(unit.card.word) && !names.some((set,j)=>i!==j && set.has(a)));
     }
   }
-  function termSourceMarks(card) {
-    const root=node("div","source-marks"), hk=new Map(), regional=new Map();
-    for (const {entry,sameSpelling} of card.senses.values()) {
-      if (!sameSpelling) hk.set(entry.id,hkSource(entry,card.word));
-    }
-    for (const g of card.groups.values()) if (!g.net) regional.set(g.url,[g.entryLabel || "维基词典地区词表",g.url]);
-    if (hk.size) {
-      const evidence=Array.from(hk.values(),external);
-      if (card.headwordOnly) evidence.unshift(node("p","meta","《粤典》收有这个词头，具体含义请对照原释义。"));
-      root.append(infoTip("words","词条来源 · 《粤典》",...evidence));
-    }
-    if ([...card.groups.values()].some(g=>g.net)) {
-      root.append(infoTip("net","词条来源 · 香港粤语词网",external(["香港粤语词网",wordnetUrl]),
-        node("p","meta","普通话与粤语通过同一词网义项对应。"),external(["普通话词网",mandarinUrl])));
-    }
-    if (regional.size) root.append(infoTip("wiki","词条来源 · 维基词典",...Array.from(regional.values(),external)));
-    if (card.ai?.proposed) {
-      const note=card.ai.modelOnly?"DeepSeek 提供 · 本次未查到能佐证这一用法的词典义项":"DeepSeek 也提出了这个说法。";
-      root.append(infoTip("ai","词条来源 · DeepSeek",node("p","",note)));
-    }
-    return root;
-  }
   function termCard(card,query,index) {
     card.query=query;
     const box=node("article","card"),head=node("div","card-head"),identity=node("div","identity");
-    const line=node("div","wordline"),name=node("h3","",card.word);name.lang="yue-Hant";line.append(name);
+    const line=node("div","wordline"),name=node("h3","",card.word);
+    name.lang="yue-Hant";line.append(name);
+    const more=node("details","card-proof"),summary=node("summary","","查看依据");
     const details=node("div","card-notes"),readingInfo=node("div","reading-credit");
-    if (card.also?.size) line.append(node("span","spellings","亦写作 "+[...card.also].join("、")));
-    const qualifier=card.ai?.modelOnly?"模型建议":card.ai?.contextual?"限特定语境":card.ai?.pending?"词义待核实":"";
-    if (qualifier) line.append(node("span","meta",qualifier));
+    const exampleInfo=card.exampleInfo=node("div","example-credit");
+    more.append(summary,details);
+    const a=card.ai,guide=card.guide;
+    if (a?.modelOnly) line.append(node("span","region","模型建议"));
     if (card.register) line.append(node("span","region",card.register));
-    const regions=[...card.regions];
-    if (regions.length) {
-      line.append(node("span","region",[...new Set(regions.map(r=>r.replace("（《粤典》释义）","")))].join("、")));
-      details.append(node("p","meta","地区记录　"+regions.join("、")));
-    } else details.append(node("p","meta","来源暂未注明这个用法的使用地区。"));
-    const marks=termSourceMarks(card);line.append(marks);
-    marks.append(infoTip("help","「"+card.word+"」的词条说明",details));
+    if (card.also?.size) details.append(node("p","meta","同条写法　"+[...card.also].join("、")));
+    if (card.regions.size) details.append(node("p","meta","地区记录　"+[...card.regions].join("、")));
+    if (card.routes?.size) details.append(node("p","meta","检索途径　"+[...card.routes].join("、")));
     const pronunciation=readingFor(card),readingBox=node("div","pronunciation");
     const readingUpdates=[pronunciationView(card,readingBox,readingInfo)];
-    identity.append(line,readingBox);head.append(identity,frequencyMeters(card.ai));box.append(head);
-    if (card.support?.basis) details.append(node("p","meta","词义依据　"+card.support.basis+"。"));
-    details.append(node("p","meta",rankingNote(card.ranking.best)));
-    details.append(node("p","meta","匹配分来自本次查到的义项证据。展开某个说法时，才会继续查找缺失的语料。"));
-    details.append(readingInfo);
-    if (card.ai) details.append(node("p","meta","口语和书面常用程度由 DeepSeek 估计。评分只供参考，不代表实测词频。"));
-    const a=card.ai;
-    const mainSenses=[...card.senses.values()].filter(s=>!s.sameSpelling);
-    const suggested=[...new Set((a?.meanings || []).filter(Boolean))];
-    const usage=a?.usage || (!mainSenses.length && suggested.length===1?suggested[0]:"");
-    if (usage) {
-      const lead=node("div","meaning-line with-source");
-      lead.append(node("p","",usage),infoTip("ai","用法说明来源 · DeepSeek",node("p","",a.assessment)));
-      box.append(lead);
-    }
+    identity.append(line,readingBox);
+    head.append(identity,frequencyMeters(card));
+    box.append(head);
+    if (card.support?.basis && !card.expanded) details.append(node("p","meta","词义依据　"+card.support.basis+"。"));
+    if (guide) details.append(node("p","meta","本站用法建议按本义项编写，区分香港日常口语和正式书面语。常用度是估计。"));
     if (a) {
       details.append(node("p","meta",a.assessment));
-      if (a.otherUsage) details.append(node("p","meta","模型对其他义项的用法说明　"+a.otherUsage));
-      if (a.modelOnly) details.append(node("p","meta",(a.proposed?"DeepSeek 提供":"DeepSeek 判断此义可用")+" · 本次未查到能佐证这一用法的词典义项"));
-      if (a.route) details.append(node("p","meta","检索途径　"+a.route));
+      if (a.usage && guide && a.usage!==guide.usage) details.append(node("p","meta","模型补充　"+a.usage));
+      if (!guide) details.append(node("p","meta","常用度由 DeepSeek 按当前用法估计。"));
     }
-    if (!card.senses.size && !a?.modelOnly) details.append(node("p","meta","本次查询未匹配到《粤典》义项。"));
-    if (card.headwordOnly) details.append(node("p","meta","《粤典》同形词条"));
-    if (!card.groups.size) {
-      const names=[...card.lookupNames].filter(n=>n!==key(query)).slice(0,3).join("、");
-      if (names) {
-        const p=node("p","meta",a?.expanded?"扩展检索「"+names+"」时命中了这个义项。 ":"通过同一词义下的普通话叫法「"+names+"」查到。 ");
-        for (const ref of card.aliasRefs.values()) p.append(external(ref)," ");
-        details.append(p);
-      } else if (card.relatedVia.size && !card.isHeadword && !card.fromIndex) {
-        details.append(node("p","meta",[...card.relatedVia].slice(0,2).join("、")));
-      }
-    }
+    if (!guide) details.append(node("p","meta",rankingNote(card.ranking.best)));
     if (card.fromIndex && !card.groups.size) {
-      const p=node("p","meta",card.indexOnly?"普通话对应来自机器辅助索引，请结合原释义判断。 ":"普通话关联已对照来源释义。 ");
+      const p=node("p","meta",card.indexOnly?"普通话对应来自机器辅助索引，请结合原释义判断。 ":"反查时参考了普通话索引。 ");
       p.append(external(["普通话反查索引",mandarinIndexUrl]));details.append(p);
     }
-    const units=knownExamples(card,box,query,details,pronunciation,readingUpdates,index),glosses=new Map();
+    for (const pair of card.aliasRefs.values()) details.append(external(pair));
+    const glosses=new Map();
     for (const g of card.groups.values()) {
       const meaning=groupMeaning(g);
       if (!meaning) continue;
@@ -985,52 +952,36 @@
       if (!glosses.has(meaning)) glosses.set(meaning,[]);
       glosses.get(meaning).push(...(g.aliases || []));
     }
-    const meanings=glosses.size?glosses:new Map(suggested.map(m=>[m,[]]));
-    if (!units.length && meanings.size>1) {
-      for (const meaning of meanings.keys()) {
-        const section=node("section","sense");
-        section.append(node("p","meaning-line",meaning));box.append(section);
-        const unit=exampleUnit(section,card);unit.meaning=meaning;units.push(unit);
-      }
-      distinguishSenses(units,[...meanings.values()]);
-    } else if (!mainSenses.length && !usage) {
-      box.append(node("p","meaning-line",glosses.size?[...glosses.keys()].join(" / "):"暂无可核对的释义。"));
-    } else if (a?.sourceScope && glosses.size) {
-      box.append(node("p","meta","来源所指的义项　"+[...glosses.keys()].join(" / ")));
-    }
+    const usage=guide?.usage || a?.usage || a?.meanings?.[0];
+    if (usage) box.append(node("p","meaning-line",usage));
+    const senses=node("div","definitions");
+    const units=knownExamples(card,senses,query,details,pronunciation,readingUpdates,index);
     if (!units.length) {
+      if (!usage && glosses.size) box.append(node("p","meaning-line",glosses.keys().next().value));
       const unit=exampleUnit(box,card);
-      if (meanings.size===1) unit.meaning=meanings.keys().next().value;
+      unit.meaning=glosses.keys().next().value || usage;
       units.push(unit);
+    } else {
+      units.sort((x,y)=>compareMeanings(rankExampleUnit(x),rankExampleUnit(y)));
+      const first=units[0],section=first.slot.parentElement;
+      if (usage) {
+        details.append(node("p","field","原始释义"),section);
+        box.append(first.slot,first.controls);
+      } else box.append(section);
+      if (senses.childElementCount) details.append(node("p","field","其他义项"),senses);
     }
-    if (units.length>1) {
-      const best=card.ranking.best;
-      const leading=units.find(u=>compareMeanings(rankExampleUnit(u),best)===0);
-      if (leading) details.append(node("p","meta","本词按"+leading.label+"的得分排序。"));
-    }
-    for (const unit of units) {
-      if (!unit.example) unit.slot.append(node("p","meta","正在查找例句…"));
-      if (units.length>1) {
-        const profile=rankExampleUnit(unit);
-        details.append(node("p","meta",unit.label+"　"+rankingNote(profile)+(profile.usage?" "+profile.usage:"")));
-      }
-    }
-    const src=node("p","sources");
+    const primary=units[0];
+    if (!primary.example) primary.slot.append(node("p","meta","正在查找例句…"));
+    const refs=node("p","sources");
     function updateReadings(r=readingFor(card)) {
       for (const update of readingUpdates) update(r);
-      src.replaceChildren(...Array.from(card.sources.values(),external));
+      const links=new Map([...card.sources.values()].map(pair=>[pair[1],pair]));
+      refs.replaceChildren(...Array.from(links.values(),external));
     }
     updateReadings(pronunciation);
-    details.append(src);
-    for (const {entry,idx,def} of card.senses.values()) {
-      if (entry.published) continue;
-      const original=node("details","evidence");
-      original.append(node("summary","meta","核对《粤典》发布词库原义项 · "+entry.id+" / 第 "+(idx+1)+" 义"));
-      original.append(node("p","meta",entry.variants.map(v=>v.w).join("、")+"　"+lines(def.yue)));
-      if (def.eng) original.append(node("p","meta",lines(def.eng)));
-      original.append(external(["发布包原始数据",dictionaryFile]));details.append(original);
-    }
-    return {box,updateReadings,card,units};
+    details.append(exampleInfo,readingInfo,refs);
+    box.append(more);
+    return {box,updateReadings,card,units,more};
   }
   function sameReadingSpelling(word,title) {
     const spelling=Array.from(title),original=Array.from(word);
@@ -1098,7 +1049,7 @@
       for (const [view,names] of targets) {
         const matches=new Set([...names].map(name=>pages.get(name)).filter(p=>p && sameReadingSpelling(view.card.word,p.title)));
         const blocks=[...matches].flatMap(wikiReadingBlocks);
-        if (blocks.length) {view.card.wikiReadings=blocks;view.updateReadings();}
+        if (blocks.length) {view.card.wikiReadings=view.card.groups.has("sample-sleep")?[...view.card.wikiReadings,...blocks]:blocks;view.updateReadings();}
       }
     }
     return !unavailable;
@@ -1172,6 +1123,7 @@
     }
     return {find,stats};
   }
+  /*__INTENT__*/
   /*__SEARCH__*/
 })().catch(() => {
   document.getElementById("progress").textContent = "基础词库未能载入。请检查网络后刷新页面。";

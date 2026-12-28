@@ -20,10 +20,10 @@
     const common=accepted && (linked || usage)?({4:2,5:4}[spoken] || 0):0;
     const penalty=conflict && source>=86?6:0;
     const base=conflict && source<86?16:Math.max(source,model);
-    const confidence=Math.min(99,base+agreement+common-penalty);
+    const confidence=Math.min(99,base+agreement-penalty);
     const frequency=spoken?(spoken-1)/4:0.5;
-    const oralFactor=0.5+0.5*frequency;
-    const rank=confidence*oralFactor*(scope==="narrow"?0.8:1);
+    const oralFactor=0.92+0.08*frequency;
+    const rank=(confidence*oralFactor+common)*(scope==="narrow"?0.92:1);
     return {confidence,rank,oralFactor,spoken,written,scope,usage,source,model,fit,agreement,common,penalty,conflict};
   }
   function rankCandidate(card,decision=null) {
@@ -91,15 +91,27 @@
     return best;
   }
   function rankingNote(p) {
-    const details=[];
-    if (p.source) details.push("词典依据 "+p.source);
-    details.push(p.fit?"模型义项依据 "+p.model:"该义项暂无模型确认");
-    if (p.source && p.fit && !p.conflict) details.push("两项取较高值");
-    if (p.agreement) details.push("相互印证 +"+p.agreement);
-    if (p.common) details.push("常用口语 +"+p.common);
-    if (p.penalty) details.push("义项有分歧 −"+p.penalty);
-    else if (p.conflict) details.push("模型指出具体异义，且缺少独立同义依据，匹配分取 16");
-    details.push((p.spoken?"口语 "+p.spoken+"/5":"口语待评")+"，排序乘 "+p.oralFactor);
-    if (p.scope==="narrow") details.push("所指范围或搭配较窄，排序再乘 0.8");
-    return "义项匹配 "+p.confidence+"/100，排序 "+p.rank.toFixed(1)+"/100（"+details.join("，")+"）。";
+    if (p.conflict || p.fit==="no") return "这些资料所指的意思和当前语境有出入。";
+    if (p.source>=86 && p.fit) return "词典所列义项与模型选中的用法相符。";
+    if (p.source>=86) return "可核对这条说法的词典义项。";
+    if (p.fit==="yes" || p.fit==="context") return "结合模型建议及词条资料筛选，仍需留意上下文。";
+    return "按词形或索引查到，使用时请对照释义。";
+  }
+  // Rank evidence for *this reading* independently of word popularity. Multiple
+  // entries and exports of one dictionary do not constitute independent votes.
+  function readingStrength(word,value,proofs) {
+    const sources=new Map();
+    for (const p of proofs) {
+      const family=p.kind==="list"?"words":p.kind;
+      const tier=p.kind==="words" || p.scoped?4:
+        ["net","wiki","list","cc"].includes(p.kind)?3:
+        p.kind==="variant"?2:p.kind==="compound"?1:0;
+      sources.set(family,Math.max(tier,sources.get(family)??0));
+    }
+    const aligned=!/^\p{Script=Han}+$/u.test(word) || [...word].length===value.split(" ").length;
+    return (aligned?1000:0)+100*Math.max(0,...sources.values())+
+      [...sources.values()].reduce((sum,t)=>sum+(t>=3?t:0),0);
+  }
+  function orderReadings(word,items) {
+    return new Map([...items].sort(([a,x],[b,y])=>readingStrength(word,b,y)-readingStrength(word,a,x)));
   }

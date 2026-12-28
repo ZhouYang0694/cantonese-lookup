@@ -9,7 +9,7 @@ const token=crypto.randomUUID();
 let calls=0;
 const mf=new Miniflare(convertV4MiniflareOptions({
  modules:["public","service"].map(mod=>({type:"ESModule",path:"gateway/"+mod+".mjs"})),compatibilityDate:"2026-01-01",host:"127.0.0.1",
- bindings:{SITE_ORIGIN:origin,DEEPSEEK_API_KEY:token,QUOTA_SECRET:crypto.randomUUID(),DAILY_LOOKUP_LIMIT:2},
+ bindings:{SITE_ORIGIN:origin,DEEPSEEK_API_KEY:token,QUOTA_SECRET:crypto.randomUUID(),DAILY_BUDGET_FEN:7},
  d1Databases:["DB"],outboundService:async req=>{
    assert.equal(req.url,"https://api.deepseek.com/chat/completions");
    assert.equal(req.headers.get("Authorization"),"Bearer "+token);
