@@ -39,19 +39,18 @@ html[data-theme=dark] #methodPage {
 #methodSteps button {
   position:relative;display:grid;grid-template-columns:24px auto minmax(0,1fr) 8px;gap:var(--space-2);
   min-height:var(--touch-size);align-items:center;text-align:left;padding:8px 14px;
-  background:var(--surface);border:var(--border);border-radius:10px;box-shadow:0 1px 4px #16284606;
-  transition:background .16s,border-color .16s;
+  border:1px solid transparent;border-radius:10px;--nav-shadow:color-mix(in srgb,var(--ink) 4%,transparent);
 }
 #methodSteps button+button::before {content:"";position:absolute;bottom:100%;left:21px;width:1px;height:14px;background:var(--rail)}
 #methodSteps strong {font:520 var(--type-intro)/1.5 var(--title)}
-#methodSteps span {font-size:var(--type-meta);color:var(--secondary);text-align:right}
+#methodSteps .step-summary {font-size:var(--type-meta);color:var(--secondary);text-align:right}
 #methodSteps i {width:8px;height:8px;border:1px solid var(--rail);border-radius:50%}
-#methodSteps button[aria-pressed=true] {border-color:var(--sky);background:var(--ice)}
+#methodSteps button[aria-pressed=true] {--nav-rim:var(--sky);background-color:color-mix(in srgb,var(--ice) 80%,transparent)}
 #methodSteps :is([aria-pressed=true],.past) i {background:var(--sky);border-color:var(--sky)}
 #methodSteps [aria-pressed=true] i {box-shadow:0 0 0 4px color-mix(in srgb,var(--sky) 12%,transparent)}
 @media (hover:hover) {
-  #methodSteps button:hover {border-color:var(--sky)}
-  #methodWords button:hover {background:var(--ice);color:var(--link)}
+  #methodSteps button:hover {--nav-rim:var(--sky)}
+  #methodWords button:hover {color:var(--link)}
 }
 
 /* The left stack sets the desktop height. Both ports share one scroll
@@ -62,9 +61,9 @@ html[data-theme=dark] #methodPage {
   padding-inline:var(--space-5);
 }
 .method-probe .method-cap {height:auto;min-height:52px;border-bottom:var(--border);margin:0}
-#methodFormat {border:var(--border);border-radius:6px;padding:4px 8px;line-height:1.5;position:relative}
+#methodFormat {border:1px solid transparent;padding:4px 8px;line-height:1.5;position:relative}
 #methodFormat::after {content:"";position:absolute;inset:-6px}
-#methodFormat:hover,#methodFormat[aria-pressed=true] {color:var(--sky);background:var(--ice);border-color:var(--rail)}
+#methodFormat:hover,#methodFormat[aria-pressed=true] {color:var(--link)}
 #methodLog {
   display:grid;grid-auto-rows:max-content;align-content:start;gap:var(--space-4);
   height:0;flex:1 1 0;overflow-y:auto;overscroll-behavior:contain;min-width:0;
@@ -84,8 +83,8 @@ html[data-theme=dark] #methodPage {
 }
 #methodWords {flex-wrap:wrap;gap:4px 8px;border-top:var(--border);padding:12px calc(var(--panel-inset) - 4px)}
 #methodWords>span {margin-inline:4px 8px}
-#methodWords button {font:650 17px/1.35 var(--serif);min-height:36px;padding:4px 7px;border-radius:8px}
-#methodWords [aria-expanded=true] {color:var(--link);background:var(--ice);box-shadow:inset 0 0 0 1px var(--rail)}
+#methodWords button {font:650 17px/1.35 var(--serif);min-height:36px;padding:4px 7px;--nav-shadow:color-mix(in srgb,var(--ink) 4%,transparent)}
+#methodWords [aria-expanded=true] {color:var(--link);--nav-rim:var(--rail)}
 #methodInspector {position:relative;padding:var(--space-5) var(--panel-inset);border-top:var(--border);font-size:var(--type-control)}
 #methodInspector .method-result {border:0;padding:0}
 #methodInspector h3 {padding-right:var(--space-8)}
@@ -94,10 +93,16 @@ html[data-theme=dark] #methodPage {
 
 #methodPlayer {display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--space-6);margin-top:var(--space-5)}
 .method-controls {gap:4px}
-.method-controls button {display:grid;place-items:center;width:36px;height:40px}
+.method-controls button {display:grid;place-items:center;width:36px;height:40px;border-radius:var(--radius-pill)}
+.method-controls button:not(.glass-key) {position:relative;isolation:isolate}
+.method-controls button:not(.glass-key)::before {content:"";position:absolute;inset:3px;z-index:-1;border-radius:inherit}
+@media(hover:hover) and (pointer:fine) {
+  .method-controls button:not(.glass-key):enabled:hover::before,#methodExamples [aria-pressed=false]:hover {background-color:color-mix(in srgb,var(--selected) 55%,transparent)}
+}
 .method-controls svg,#methodClose svg {width:18px;height:18px}
 #methodSpeed {font-size:var(--type-control);font-variant-numeric:tabular-nums;width:48px}
-.method-controls [data-action=play] {border-radius:50%;width:40px;height:40px;background:var(--ink);color:var(--page);box-shadow:var(--shadow)}
+.method-controls [data-action=play] {width:40px}
+.method-controls .glass-key::before {width:calc(100% - 6px)}
 .method-controls [data-action=play] svg {fill:currentColor;stroke:none;width:22px;height:22px}
 .method-controls [data-running=false] svg+svg,.method-controls [data-running=true] svg:first-child {display:none}
 .method-annotation {font-size:var(--type-control)}
@@ -119,7 +124,7 @@ html[data-theme=dark] #methodPage {
   #methodSteps button {padding-inline:10px;grid-template-columns:18px auto minmax(0,1fr) 8px}
   #methodSteps button+button::before {left:17px}
   #methodSteps strong {font-size:var(--type-control)}
-  #methodSteps span {font-size:var(--type-small)}
+  #methodSteps .step-summary {font-size:var(--type-small)}
   .method-probe {padding-inline:var(--space-4)}
   #methodExamples button {padding-inline:var(--space-3)}
 }
@@ -133,7 +138,7 @@ html[data-theme=dark] #methodPage {
   #methodSteps {gap:8px}
   #methodSteps button {min-height:40px;padding:6px 12px}
   #methodSteps button+button::before {left:19px;height:10px}
-  #methodSteps span {font-size:var(--type-meta)}
+  #methodSteps .step-summary {font-size:var(--type-meta)}
   .method-stack .method-cap {margin-bottom:8px;height:24px}
   .method-probe .method-cap {min-height:46px}
   #methodLog {flex:none;height:clamp(232px,33svh,284px);gap:12px;padding-block:12px}

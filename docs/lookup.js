@@ -58,12 +58,12 @@
   }
   function infoTip(kind,label,...contents) {
     const symbol=node("span","glyph",marks[kind]);
-    const button=node("button","tip-trigger");
+    const button=node("button","tip-trigger glass-action");
     symbol.setAttribute("aria-hidden","true");button.append(symbol);
     return disclosure(kind,label,button,...contents);
   }
   function disclosure(kind,label,button,...contents) {
-    const wrap=node("div","tip mark-"+kind),panel=node("div","tip-panel");
+    const wrap=node("div","tip mark-"+kind),panel=withGlass(node("div","tip-panel"));
     button.type="button";
     panel.id="lookup-info-"+(++tipSequence);panel.hidden=true;
     panel.setAttribute("role","region");panel.setAttribute("aria-label",label);
@@ -179,13 +179,13 @@
     const old=playing;playing=null;
     releaseAudio(old);
     resumeDraw();
-    old.button.textContent="播放";old.button.setAttribute("aria-label",old.button.getAttribute("aria-label").replace(/^停止/,"播放"));old.button.setAttribute("aria-pressed","false");old.message.textContent="";
+    old.button.firstChild.data="播放";old.button.setAttribute("aria-label",old.button.getAttribute("aria-label").replace(/^停止/,"播放"));old.button.setAttribute("aria-pressed","false");old.message.textContent="";
   }
   function startAudio(button,message,parts) {
     const same=playing?.button===button;
     stopAudio();if (same) return;
     const state={button,message};playing=state;
-    button.textContent="停止";button.setAttribute("aria-label",button.getAttribute("aria-label").replace(/^播放/,"停止"));button.setAttribute("aria-pressed","true");
+    button.firstChild.data="停止";button.setAttribute("aria-label",button.getAttribute("aria-label").replace(/^播放/,"停止"));button.setAttribute("aria-pressed","true");
     // Unlock output during the click, before awaiting synthesis or a remote audio failure.
     const AudioOutput=window.AudioContext || window.webkitAudioContext;
     let ready;
@@ -248,7 +248,7 @@
       if (signal?.aborted || area.hidden) return;
       area.replaceChildren();
       if (!plan) {area.append(node("span","meta",error || "正在准备参考读音…"));return;}
-      const bar=node("div","reading"),button=node("button","play","播放");
+      const bar=node("div","reading"),button=withGlass(node("button","play","播放"));
       const label={english:"英语（英音）",mixed:"粤英分读",cantonese:"粤语估读"}[plan.kind];
       button.type="button";button.setAttribute("aria-pressed","false");
       button.setAttribute("aria-label","播放「"+card.word+"」"+label+" "+plan.display);
@@ -1134,7 +1134,7 @@
     return proof.kind==="list" || proof.kind==="wiki";
   }
   function readingRow(word,reading,message,{label="",insideDetails=false}={}) {
-    const bar=node("div","reading"),button=node("button","play","播放");
+    const bar=node("div","reading"),button=withGlass(node("button","play","播放"));
     if (label) bar.append(node("span","field",label));
     button.type="button";button.setAttribute("aria-pressed","false");
     button.setAttribute("aria-label","播放「"+word+"」"+reading);
@@ -2006,7 +2006,7 @@
       (unit.sense && lines(unit.sense.def.yue)) || unit.card.ai?.usage,160),sourceText};
   }
   function comparisonTranslation(view) {
-    const section=node("div",""), button=node("button","textbutton","请 AI 对照翻译"), reply=node("p","meta");
+    const section=node("div",""), button=node("button","textbutton glass-action","请 AI 对照翻译"), reply=node("p","meta");
     button.type="button";reply.setAttribute("role","status");section.append(button,reply);
     button.addEventListener("click",async()=>{
       const signal=currentSearch?.signal;
@@ -2027,7 +2027,7 @@
       return;
     }
     const sourceText=unit.example?.data.text || "";
-    const button=node("button","textbutton",sourceText?"AI 补译":"AI 补例句");
+    const button=node("button","textbutton glass-action",sourceText?"AI 补译":"AI 补例句");
     const message=node("span","meta");
     message.setAttribute("role","status");
     button.type="button";button.title="使用全站共享 AI 限额";
@@ -2350,7 +2350,7 @@
     el.replaceChildren(label);
     if (!choices.size) return;
     for (const [k,word] of choices) {
-      const link=node("a","",word);
+      const link=withGlass(node("a","",word));
       const params=new URLSearchParams({q:state.root});
       if (k===selected) {
         link.setAttribute("aria-current","true");
@@ -2475,7 +2475,7 @@
     const more=byId("folded");
     more.replaceChildren();
     if (cards.length>current.length || state.remaining.length) {
-      const moreButton=node("button","textbutton",cards.length>current.length?
+      const moreButton=node("button","textbutton glass-action",cards.length>current.length?
         "更多说法（"+(cards.length-current.length)+"）":"查看其他词典匹配（"+state.remaining.length+"）");
       moreButton.type="button";
       moreButton.onclick=()=>{

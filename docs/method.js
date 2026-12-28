@@ -192,7 +192,7 @@
     closeEvidence();
     strip.replaceChildren(node("span",cards.length+" 张词卡","meta"));
     for (const card of cards) {
-      const button=node("button",card.word);
+      const button=withGlass(node("button",card.word));
       button.lang="yue-Hant";
       button.setAttribute("aria-expanded","false");
       button.setAttribute("aria-controls",inspector.id);
@@ -217,14 +217,14 @@
     progress.replaceChildren();
     rows.forEach((r,i)=>{
       const step=node("button"),seek=node("button");
-      step.append(node("small",pad(i+1)),node("strong",r.name),node("span",r.summary),node("i"));
+      step.append(node("small",pad(i+1)),node("strong",r.name),node("span",r.summary,"step-summary"),node("i"));
       step.dataset.step=i;
       step.setAttribute("aria-controls",log.id);
       step.onclick=seek.onclick=()=>jump(i);
       seek.setAttribute("aria-label",pad(i+1)+" "+r.name);
       seek.title=r.name;
       seek.append(node("i"));
-      steps.append(step);
+      steps.append(withGlass(step));
       progress.append(seek);
     });
     showCards(data.cards);

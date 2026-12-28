@@ -41,20 +41,6 @@
       if (!panel.hidden && id === "showCredits") control.scrollIntoView({block:"start",behavior:reduce.matches?"instant":"smooth"});
     });
   }
-  const shine = e => {
-    const parent = e.target.closest(".glass-surface");
-    if (parent && !reduce.matches && e.pointerType === "mouse")
-      parent.style.setProperty("--shine-x", e.clientX - parent.getBoundingClientRect().left + "px");
-  };
-  document.addEventListener("pointermove", shine, {passive:true});
-  for (const c of document.querySelectorAll(".glass-surface")) {
-    const lens = document.createElement("span");
-    lens.className = "nav-lens";
-    lens.setAttribute("aria-hidden", "true");
-    lens.append(document.createElement("span"));
-    lens.firstChild.className = "nav-gloss";
-    c.append(lens);
-  }
   let frame;
   const waveform = el("waveform");
   function wave() {

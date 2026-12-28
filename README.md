@@ -53,6 +53,7 @@ node scripts/preview.mjs --demo
 | 路径 | 用途 |
 | --- | --- |
 | `src/index.html`、`src/method.html` | 查词页面与查询原理模板 |
+| `docs/glass.css`、`docs/glass.js` | 复用个人站目录和随想的玻璃控件。静态控件加 `glass-surface`，动态控件创建后调用一次 `withGlass(element)`。更新按钮文案时保留镜片节点，尺寸和间距在页面样式表里维护。 |
 | `docs/method.js`、`docs/method.css` | 六步回放、播放控制、数据检查和词卡依据。本次查询通过 `lookuptrace` 事件传入，仅保留在页面内存里。 |
 | `docs/assets/method-samples.json` | 三次公开示例的实测摘要，进入示例时才加载。更新时只保留可公开的词形、用法、路径和统计，禁止放入原始请求、身份信息、聊天或例句正文。 |
 | `src/app.js`、`src/lexicon.js`、`src/search.js` | 词义核对、按需加载和查询状态 |

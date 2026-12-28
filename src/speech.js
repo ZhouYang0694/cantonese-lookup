@@ -61,13 +61,13 @@
     const old=playing;playing=null;
     releaseAudio(old);
     resumeDraw();
-    old.button.textContent="播放";old.button.setAttribute("aria-label",old.button.getAttribute("aria-label").replace(/^停止/,"播放"));old.button.setAttribute("aria-pressed","false");old.message.textContent="";
+    old.button.firstChild.data="播放";old.button.setAttribute("aria-label",old.button.getAttribute("aria-label").replace(/^停止/,"播放"));old.button.setAttribute("aria-pressed","false");old.message.textContent="";
   }
   function startAudio(button,message,parts) {
     const same=playing?.button===button;
     stopAudio();if (same) return;
     const state={button,message};playing=state;
-    button.textContent="停止";button.setAttribute("aria-label",button.getAttribute("aria-label").replace(/^播放/,"停止"));button.setAttribute("aria-pressed","true");
+    button.firstChild.data="停止";button.setAttribute("aria-label",button.getAttribute("aria-label").replace(/^播放/,"停止"));button.setAttribute("aria-pressed","true");
     // Unlock output during the click, before awaiting synthesis or a remote audio failure.
     const AudioOutput=window.AudioContext || window.webkitAudioContext;
     let ready;
@@ -130,7 +130,7 @@
       if (signal?.aborted || area.hidden) return;
       area.replaceChildren();
       if (!plan) {area.append(node("span","meta",error || "正在准备参考读音…"));return;}
-      const bar=node("div","reading"),button=node("button","play","播放");
+      const bar=node("div","reading"),button=withGlass(node("button","play","播放"));
       const label={english:"英语（英音）",mixed:"粤英分读",cantonese:"粤语估读"}[plan.kind];
       button.type="button";button.setAttribute("aria-pressed","false");
       button.setAttribute("aria-label","播放「"+card.word+"」"+label+" "+plan.display);

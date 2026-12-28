@@ -25,7 +25,7 @@
         <section class="method-probe" aria-labelledby="methodProbeTitle">
           <div class="method-cap">
             <h2 id="methodProbeTitle">数据检查</h2>
-            <button id="methodFormat" aria-pressed="false" aria-controls="methodLog" title="切换 JSON 视图">JSON</button>
+            <button id="methodFormat" class="glass-surface" aria-pressed="false" aria-controls="methodLog" title="切换 JSON 视图">JSON</button>
           </div>
           <div id="methodLog" role="region" aria-label="当前步骤的输入和输出" tabindex="0">
             <div class="method-input"><small lang="en">INPUT</small><div></div></div>
@@ -36,14 +36,14 @@
       </div>
       <div id="methodWords" role="group" aria-label="点选词卡查看查找依据"></div>
       <div id="methodInspector" hidden>
-        <button id="methodClose" aria-label="收起词卡依据"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+        <button id="methodClose" class="glass-surface" aria-label="收起词卡依据"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
         <div id="methodEvidence"></div>
       </div>
     </div>
     <div id="methodPlayer" role="group" aria-label="流程播放控制">
-      <div class="method-controls">
+      <div class="method-controls glass-surface">
         <button data-action="prev" aria-label="上一步"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5 10 12 19 19ZM6 5v14"/></svg></button>
-        <button data-action="play" aria-label="播放">
+        <button class="glass-key" data-action="play" aria-label="播放">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5 18 12 7 19Z"/></svg>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7ZM14 5h3v14h-3Z"/></svg>
         </button>
@@ -53,7 +53,7 @@
         <p><small id="methodCounter"></small><strong id="methodCaption"></strong></p>
         <p id="methodExplanation"></p>
       </div>
-      <div class="method-controls">
+      <div class="method-controls glass-surface">
         <button id="methodSpeed" title="切换播放速度">1×</button>
         <button data-action="reset" aria-label="从头播放"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 .9 7.1M4 4v6h6"/></svg></button>
       </div>

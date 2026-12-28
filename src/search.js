@@ -14,7 +14,7 @@
     el.replaceChildren(label);
     if (!choices.size) return;
     for (const [k,word] of choices) {
-      const link=node("a","",word);
+      const link=withGlass(node("a","",word));
       const params=new URLSearchParams({q:state.root});
       if (k===selected) {
         link.setAttribute("aria-current","true");
@@ -139,7 +139,7 @@
     const more=byId("folded");
     more.replaceChildren();
     if (cards.length>current.length || state.remaining.length) {
-      const moreButton=node("button","textbutton",cards.length>current.length?
+      const moreButton=node("button","textbutton glass-action",cards.length>current.length?
         "更多说法（"+(cards.length-current.length)+"）":"查看其他词典匹配（"+state.remaining.length+"）");
       moreButton.type="button";
       moreButton.onclick=()=>{

@@ -58,12 +58,12 @@
   }
   function infoTip(kind,label,...contents) {
     const symbol=node("span","glyph",marks[kind]);
-    const button=node("button","tip-trigger");
+    const button=node("button","tip-trigger glass-action");
     symbol.setAttribute("aria-hidden","true");button.append(symbol);
     return disclosure(kind,label,button,...contents);
   }
   function disclosure(kind,label,button,...contents) {
-    const wrap=node("div","tip mark-"+kind),panel=node("div","tip-panel");
+    const wrap=node("div","tip mark-"+kind),panel=withGlass(node("div","tip-panel"));
     button.type="button";
     panel.id="lookup-info-"+(++tipSequence);panel.hidden=true;
     panel.setAttribute("role","region");panel.setAttribute("aria-label",label);
@@ -739,7 +739,7 @@
     return proof.kind==="list" || proof.kind==="wiki";
   }
   function readingRow(word,reading,message,{label="",insideDetails=false}={}) {
-    const bar=node("div","reading"),button=node("button","play","播放");
+    const bar=node("div","reading"),button=withGlass(node("button","play","播放"));
     if (label) bar.append(node("span","field",label));
     button.type="button";button.setAttribute("aria-pressed","false");
     button.setAttribute("aria-label","播放「"+word+"」"+reading);

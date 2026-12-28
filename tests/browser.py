@@ -95,6 +95,16 @@ def run(browser, url):
     player = css("#methodPlayer")
     play = player.locator('[data-action="play"]')
 
+    def check_glass(selector):
+        # A shared surface owns one non-interactive lens, including after a rerender.
+        assert css(selector).evaluate_all("""items=>items.length>0 && items.every(el=>{
+          const lenses=el.querySelectorAll(':scope > .nav-lens[aria-hidden="true"] > .nav-gloss');
+          const style=getComputedStyle(el);
+          return el.classList.contains('glass-surface') && lenses.length===1 &&
+            getComputedStyle(lenses[0]).pointerEvents==='none' && style.boxShadow!=='none' &&
+            (style.backdropFilter || style.webkitBackdropFilter).includes('blur(');
+        })"""),selector
+
     def check_method(current=False):
         # A standalone link keeps the query intact, including any context.
         before = list(tasks)
@@ -126,6 +136,7 @@ def run(browser, url):
         expect(stages).to_have_count(len(STEPS))
         expect(progress).to_have_count(len(STEPS))
         expect(stages).to_contain_text(STEPS)
+        check_glass("#methodExamples,#methodSteps button,#methodFormat,#methodWords button,.method-controls")
         assert "保留原词" not in css("#methodPage").inner_text()
         for topic in ["DeepSeek","维基词典","Tatoeba"]:
             expect(css("#methodPage .method-note")).to_contain_text(topic)
@@ -244,6 +255,14 @@ def run(browser, url):
     expect(css("#refreshQuota")).to_have_text("刷新限额")
     assert not tasks and not external
     assert not any(a.startswith("assets/parts/") for a in assets)
+    check_glass(".brand,.tools,.settings-panel,.section-search,.play-icon,#enhance")
+    expect(css(".section-search .glass-key")).to_have_count(3)
+    search=css("#searchForm .section-search")
+    rim=search.evaluate("el=>getComputedStyle(el).getPropertyValue('--nav-rim')")
+    css("#query").focus()
+    assert search.evaluate("el=>getComputedStyle(el).getPropertyValue('--nav-rim')")!=rim
+    search.hover()
+    assert search.evaluate("el=>el.style.getPropertyValue('--shine-x').endsWith('px')")
     expect(css("#homeWord")).to_have_text("瞓覺覺豬")
     expect(css("#homeSound")).to_have_text("fan3 gaau4 gaau1 zyu1")
     css("#homePlay").click()
@@ -312,6 +331,7 @@ def run(browser, url):
     css("#toggleTrace").click()
     css(".primary .play").first.click()
     expect(css(".primary .play").first).to_have_attribute("data-audio-method","hk-recordings")
+    check_glass(".primary .play")
     expect(css(".primary .translation").first).to_contain_text("充电宝")
     expect(css(".card .translation:visible")).to_have_count(3)
     assert tasks == ["api/expand","api/analyze"], tasks
@@ -380,6 +400,7 @@ def run(browser, url):
     settled()
     labels=["看电影","看书","看医生","看管东西","探望朋友"]
     expect(css("#contexts a")).to_have_text(labels)
+    check_glass("#contexts a")
     expect(css(".primary h3")).to_have_text("睇")
     expect(css("#steps")).to_contain_text("已对照")
     expect(css("#heading")).to_contain_text("6 个说法")

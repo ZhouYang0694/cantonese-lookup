@@ -204,7 +204,7 @@
       (unit.sense && lines(unit.sense.def.yue)) || unit.card.ai?.usage,160),sourceText};
   }
   function comparisonTranslation(view) {
-    const section=node("div",""), button=node("button","textbutton","请 AI 对照翻译"), reply=node("p","meta");
+    const section=node("div",""), button=node("button","textbutton glass-action","请 AI 对照翻译"), reply=node("p","meta");
     button.type="button";reply.setAttribute("role","status");section.append(button,reply);
     button.addEventListener("click",async()=>{
       const signal=currentSearch?.signal;
@@ -225,7 +225,7 @@
       return;
     }
     const sourceText=unit.example?.data.text || "";
-    const button=node("button","textbutton",sourceText?"AI 补译":"AI 补例句");
+    const button=node("button","textbutton glass-action",sourceText?"AI 补译":"AI 补例句");
     const message=node("span","meta");
     message.setAttribute("role","status");
     button.type="button";button.title="使用全站共享 AI 限额";
