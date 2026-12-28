@@ -1,4 +1,4 @@
-import {api} from "./service.mjs";
+import {workerApi} from "./service.mjs";
 const defaultHeaders = {"Cache-Control":"private, no-store", "Referrer-Policy":"no-referrer",
   "X-Content-Type-Options":"nosniff", "X-Robots-Tag":"noindex, nofollow"};
 const reply = (status, body = null, headers = {}) => new Response(body, {status, headers:{...defaultHeaders, ...headers}});
@@ -8,14 +8,14 @@ function hasInvite(request, env) {
   return !!token && (request.headers.get("Cookie") || "").split(";").some(s => s.trim() === "__Host-yue-trial=" + token);
 }
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url), path = url.pathname;
     try {
       if (env.TRIAL_INVITE && path === "/i/" + env.TRIAL_INVITE && request.method === "GET")
         return reply(303, null, {Location:"/", "Set-Cookie":"__Host-yue-trial=" + env.TRIAL_INVITE + "; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000"});
       if (path.startsWith("/api/")) {
         if (!hasInvite(request,env)) return reply(403);
-        return await api(request,env,url.origin);
+        return await workerApi(request,env,url.origin,ctx);
       }
       if (path === "/robots.txt") return reply(200,"User-agent: *\nDisallow: /\n",{"Content-Type":"text/plain"});
       if (!hasInvite(request,env)) return path === "/" ? reply(200,welcome,{"Content-Type":"text/html; charset=utf-8"}) : reply(403);

@@ -38,15 +38,12 @@
     byId("quotaBalance").textContent=remainingFen===0 && !next.limited?"< ¥0.01":money(remainingFen);
     byId("quotaLimit").textContent=money(limitFen);
     byId("chatQuota").textContent=next.preview?"离线示例":next.limited?"今日限额已用完":"";
-    byId("keyStatus").textContent=next.limited?"今日 AI 限额已用完，仍可查词和听读音。":
-      next.preview?"离线样例模拟用量，不产生实际费用。":"含进行中请求的预留费用，实际费用以账单为准。";
+    byId("keyStatus").textContent=next.limited?"今日 AI 限额已用完，仍可查词和听读音。":"";
     byId("previewNote").hidden=!next.preview;
     if(next.preview) {
-      byId("quotaPolicy").textContent="点选搜索框下方的示例可体验完整流程。";
       byId("privacy").textContent=replay?"AI 结果来自之前的查询":"本地演示 · AI 使用离线样例";
       if (replay) {
         byId("previewNote").textContent="本地预览时，词典照常检索，AI 辨析只展示之前保存的结果，不会扣费。";
-        byId("keyStatus").textContent="本地预览中的限额仅供演示，不会扣费。";
       }
     }
   }

@@ -27,7 +27,7 @@ function suite(t,overrides={}) {
       "CF-Connecting-IP":opts.ip || "192.0.2.1",...opts.headers};
     const request=new Request(base+task,{method:opts.method || "POST",headers,
       body:opts.method?undefined:opts.raw || JSON.stringify({requestId:opts.rid||crypto.randomUUID(),material:opts.material || materials[task]})});
-    return opts.route?opts.route.fetch(request,env):api(request,env,origin,opts.provider || answer,opts.at??before);
+    return opts.route?opts.route.fetch(request,env,opts.ctx):api(request,env,origin,opts.provider || answer,opts.at??before);
   }
   return {env,send,id};
 }
@@ -92,9 +92,109 @@ test("concurrent reservations are bounded across visitors, duplicates cannot dou
   assert.equal((await send("analyze",{rid})).status,200);
   assert.equal((await json(send("analyze",{rid}))).error,"duplicate");
 });
+const ledgerEntry=(env,rid)=>env.DB.prepare(
+  "SELECT state,amount FROM yue_budget WHERE request=?"
+).bind(rid).first();
+const at=before-600000;
+test("unfinished reservations expire on a quota read or the next lookup, without losing the request ID",async t=>{
+  for (const next of ["quota","analyze"]) {
+    const {env,send}=suite(t,{DAILY_BUDGET_FEN:4});
+    const rid=crypto.randomUUID();
+    // Simulate an interrupted worker after INSERT but before the provider returned.
+    const started=Promise.withResolvers(),finish=Promise.withResolvers();
+    const first=send("analyze",{rid,at,provider:async()=>{started.resolve();return finish.promise;}});
+    await started.promise;
+    try {
+      const held=await ledgerEntry(env,rid);
+      assert.equal(held.state,"reserved");
+      assert.ok(held.amount>2500000);
+      assert.equal((await json(send("chat",{at:at+119999}))).error,"budget");
+      assert.equal((await send(next,{at:at+120000})).status,200);
+      const expired=await ledgerEntry(env,rid);
+      assert.equal(expired.state,"failed");
+      assert.equal(expired.amount,0);
+      assert.equal((await json(send("analyze",{at:at+120001,rid}))).error,"duplicate");
+    } finally {
+      finish.resolve(await answer("analyze"));
+      await first;
+    }
+    // If a trustworthy receipt arrives late, account for it once.
+    const paid=await ledgerEntry(env,rid);
+    assert.equal(paid.state,"ok");
+    assert.equal(paid.amount,60000);
+    await send("quota",{at:at+300000});
+    assert.equal((await ledgerEntry(env,rid)).amount,60000);
+  }
+});
+test("a network timeout is temporary, does not retry the provider and never exposes the error",async t=>{
+  const {send,env}=suite(t,{DAILY_BUDGET_FEN:4});
+  const rid=crypto.randomUUID();
+  let calls=0;
+  const provider=async()=>{calls++;throw Error("private details");};
+  const data=await json(send("analyze",{at,rid,provider}));
+  assert.equal(data.error,"preview");
+  assert(!JSON.stringify(data).includes("private details"));
+  assert.equal((await json(send("quota",{at:at+120001}))).quota.budget.remainingFen,4);
+  assert.equal((await ledgerEntry(env,rid)).amount,0);
+  assert.equal((await json(send("analyze",{at:at+120002,rid,provider}))).error,"duplicate");
+  assert.equal(calls,1);
+});
+test("a transient settlement failure retries only the ledger write",async t=>{
+  const {env,send}=suite(t);
+  const rid=crypto.randomUUID(),prepare=env.DB.prepare.bind(env.DB);
+  let upstream=0, writes=0;
+  env.DB.prepare=sql=>{
+    const stmt=prepare(sql);
+    if (!sql.startsWith("UPDATE yue_budget SET state=?")) return stmt;
+    return {bind(...args) {
+      const bound=stmt.bind(...args);
+      return {async run() {
+        if (++writes===1) throw Error("temporary database failure");
+        return bound.run();
+      }};
+    }};
+  };
+  const provider=async task=>{upstream++;return answer(task);};
+  assert.equal((await send("analyze",{rid,at,provider})).status,200);
+  assert.equal(upstream,1);
+  assert.equal(writes,2);
+  assert.equal((await ledgerEntry(env,rid)).amount,60000);
+});
+test("a rejected upstream request releases the hold without bypassing the rate limit",async t=>{
+  const {env,send}=suite(t,{DEEPSEEK_API_KEY:crypto.randomUUID(),PER_MINUTE_LIMIT:1});
+  const rid=crypto.randomUUID();
+  t.mock.method(globalThis,"fetch",async()=>Response.json({error:"private detail"},{status:429}));
+  const data=await json(send("expand",{rid,route:publicWorker}));
+  assert.equal(data.error,"provider");
+  assert.equal(data.quota.budget.remainingFen,500);
+  assert.equal((await ledgerEntry(env,rid)).state,"failed");
+  assert.equal((await ledgerEntry(env,rid)).amount,0);
+  assert.equal((await json(send("expand",{route:publicWorker}))).error,"rate");
+});
+test("both workers keep a single settlement alive after a client disconnect",async t=>{
+  const token=crypto.randomUUID();
+  let calls=0;
+  t.mock.method(globalThis,"fetch",async()=>{
+    calls++;
+    return Response.json({choices:[{finish_reason:"stop",message:{content:JSON.stringify(draft)}}],
+      usage:{prompt_tokens:100,completion_tokens:100}});
+  });
+  for (const route of [publicWorker,inviteWorker]) {
+    const {env,send}=suite(t,{DEEPSEEK_API_KEY:crypto.randomUUID(),TRIAL_INVITE:token});
+    const rid=crypto.randomUUID(),pending=[];
+    const submitted=send("analyze",{route,rid,ctx:{waitUntil:job=>pending.push(job)},
+      headers:route===inviteWorker?{Origin:new URL(base).origin,Cookie:"__Host-yue-trial="+token}:{}});
+    // Ignore the response, just as a disconnected client would.
+    assert.equal(pending.length,1);
+    await Promise.all(pending);
+    assert.equal((await ledgerEntry(env,rid)).state,"ok");
+    assert.equal((await submitted).status,200);
+  }
+  assert.equal(calls,2);
+});
 test("missing usage retains full reservation, invalid JSON with usage only settles actual cost",async t=>{
   const {send,env}=suite(t,{DAILY_BUDGET_FEN:4});
-  const provider=async()=>{throw Error("provider detail must never be forwarded");};
+  const provider=async()=>({draft:null,error:"provider detail must never be forwarded"});
   const data=await json(send("analyze",{provider}));
   assert.equal(data.error,"preview");
   assert(!JSON.stringify(data).includes("provider detail"));
@@ -108,6 +208,9 @@ test("missing usage retains full reservation, invalid JSON with usage only settl
   const log=await runner.env.DB.prepare("SELECT amount,state FROM yue_budget").bind().first();
   assert.equal(log.state,"failed");
   assert.ok([50000,100000].includes(log.amount));
+  const time=(await runner.env.DB.prepare("SELECT created FROM yue_budget").bind().first()).created;
+  await runner.send("quota",{at:time+125000});
+  assert.equal((await runner.env.DB.prepare("SELECT amount FROM yue_budget").bind().first()).amount,log.amount);
 });
 test("rate limit holds across browsers and expires without the old per-browser caps",async t=>{
   const {send}=suite(t,{PER_MINUTE_LIMIT:1});

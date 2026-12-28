@@ -726,6 +726,7 @@ def expansion_and_fallback(browser, url):
     block=True
     submit("充电宝")
     expect(css("#quotaBalance")).to_have_text("¥0.00")
+    expect(css("#keyStatus")).to_contain_text("今日 AI 限额已用完")
     expect(css("#aiNotice")).to_contain_text("限额不足")
     expect(css("#enhance")).to_be_hidden()
     expect(css(".card h3")).to_have_text(["尿袋","充電寶","奶媽"])
@@ -866,6 +867,22 @@ def published(browser, url):
             expect(page.locator("#lookupStage")).to_have_text("检索完成")
             expect(page.locator("#enhance")).to_be_hidden()
             assert tasks==["/api/quota","/api/expand","/api/analyze"],tasks
+            # Opening the panel refreshes once. Finish that request before simulating a failed manual refresh.
+            with page.expect_response(lambda r:r.url==origin+"/api/quota" and r.request.method=="POST"):
+                page.locator("#aiSummary").click()
+            panel=page.locator(".settings-panel")
+            expect(panel).to_be_visible()
+            expect(panel.locator(".quota-line")).to_have_count(2)
+            expect(panel.locator("#refreshQuota")).to_be_enabled()
+            expect(panel.locator("#keyStatus")).to_be_empty()
+            expect(panel.locator("p:visible")).to_have_count(0)
+            expect(panel.locator("#quotaPolicy")).to_have_count(0)
+            page.route(origin+"/api/quota",lambda r:r.abort(),times=1)
+            page.locator("#refreshQuota").click()
+            expect(panel.locator("#keyStatus")).to_contain_text("暂不可用")
+            page.locator("#refreshQuota").click()
+            expect(panel.locator("#keyStatus")).to_be_empty()
+            expect(panel.locator("p:visible")).to_have_count(0)
     assert not errors,errors
     page.close()
     print("Publication · static fallback, subfolder assets and cross-origin gateway passed",flush=True)

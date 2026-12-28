@@ -4,6 +4,7 @@ import {createRequire} from "node:module";
 const {convertV4MiniflareOptions,Miniflare,Response}=createRequire(import.meta.url)("miniflare");
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
+import {beijingDay} from "../gateway/service.mjs";
 const origin="https://demo.test";
 const token=crypto.randomUUID();
 let calls=0;
@@ -31,7 +32,15 @@ try {
    assert.ok(data.quota,task);
    return response.status;
  };
+ // A pre-upgrade orphan must not block fresh reservations in the real D1 runtime.
+ const orphan=crypto.randomUUID(),now=Date.now();
+ await db.prepare("INSERT INTO yue_budget(day,visitor,network,kind,request,created,amount,state) "+
+    "VALUES(?, 'test', 'test', 'expand', ?, ?, 1061000, 'reserved')")
+    .bind(beijingDay(now),orphan,now-180000).run();
  assert.equal(await run("quota"),200);
+ const recovered=await db.prepare("SELECT state,amount FROM yue_budget WHERE request=?").bind(orphan).first();
+ assert.equal(recovered.state,"failed");
+ assert.equal(recovered.amount,0);
  const responses=await Promise.all(Array.from({length:8},()=>run()));
  assert.equal(calls,2);
  assert.equal(responses.filter(r=>r===200).length,2);

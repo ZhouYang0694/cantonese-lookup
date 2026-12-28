@@ -65,6 +65,9 @@ function validMaterial(task, m) {
 // Integer units avoid rounding small cache hits away. 1 CNY = 100,000,000 units.
 // https://api-docs.deepseek.com/zh-cn/quick_start/pricing/ (deepseek-flash)
 const FEN=1000000;
+const MODEL_TIMEOUT_MS=40000;
+// Allow the provider request and D1 settlement to finish before reclaiming an orphan.
+const HOLD_TTL_MS=120000;
 const peak={hit:4,miss:200,out:800};
 const movableHolidays=new Set([
   "2026-02-16","2026-02-17","2026-02-18","2026-02-19","2026-04-05","2026-06-19","2026-09-25",
@@ -99,7 +102,7 @@ export function billedUnits(usage,ms,held) {
   // Without a consistent cache split, charge the full prompt at the miss rate.
   if (!count(hit) || !count(miss) || hit+miss!==input) {hit=0;miss=input;}
   // Stay conservative for calls that can cross a tariff boundary during the timeout.
-  const divisor=isPeak(ms) || isPeak(ms+40000)?1:2;
+  const divisor=isPeak(ms) || isPeak(ms+MODEL_TIMEOUT_MS)?1:2;
   return (hit*peak.hit+miss*peak.miss+usage.completion_tokens*peak.out)/divisor;
 }
 
@@ -129,6 +132,14 @@ async function identify(day,visitor,network,secret) {
   return {day,visitor:await digest("browser:"+visitor),network:await digest("network:"+network)};
 }
 
+async function expireHolds(db,day,now) {
+  // Retain the row for idempotency. Never release a settled charge, even a failed
+  // lookup with valid provider usage. Also covers holds left by earlier releases.
+  await db.prepare("UPDATE yue_budget SET state='failed',amount=0 "+
+    "WHERE day=? AND state='reserved' AND created<=?")
+    .bind(day,now-HOLD_TTL_MS).run();
+}
+
 // All tasks share one atomic ledger. Concurrent visitors see outstanding reservations.
 async function reserve(db,{day,visitor,network},kind,requestId,now,amount,limits) {
   const result=await db.prepare(
@@ -152,8 +163,13 @@ async function report(db,{day,network},limits,now,preview,amount=0) {
   return {quota,blocked:amount>left?"budget":row.recent>=limits.burst?"rate":""};
 }
 async function settle(db,subject,requestId,state,amount) {
-  await db.prepare("UPDATE yue_budget SET state=?,amount=? WHERE day=? AND visitor=? AND request=? AND state='reserved'")
-    .bind(state,amount,subject.day,subject.visitor,requestId).run();
+  // A late receipt may replace an expired hold. Repeating this write cannot add
+  // another charge. Never retry the billable upstream call.
+  const write=db.prepare("UPDATE yue_budget SET state=?,amount=? WHERE day=? AND visitor=? AND request=? "+
+    "AND (state='reserved' OR (state='failed' AND amount=0))")
+    .bind(state,amount,subject.day,subject.visitor,requestId);
+  try { await write.run(); }
+  catch { await write.run(); }
 }
 
 function parseResult(task,draft,material) {
@@ -216,12 +232,17 @@ function parseResult(task,draft,material) {
 
 async function deepSeek(env,payload) {
   const response=await fetch("https://api.deepseek.com/chat/completions", {
-    method:"POST",redirect:"manual",signal:AbortSignal.timeout(40000),
+    method:"POST",redirect:"manual",signal:AbortSignal.timeout(MODEL_TIMEOUT_MS),
     headers:{Authorization:"Bearer "+env.DEEPSEEK_API_KEY,"Content-Type":"application/json"},
     body:payload
   });
-  if (!response.ok) throw Error("Upstream unavailable");
   const body=await readBytes(response.body,128*1024);
+  if (!response.ok) {
+    if (body?.usage) return {usage:body.usage};
+    // Only explicit rejections can be released immediately. A lost reply or
+    // upstream timeout leaves a provisional hold until the expiry check.
+    return [400,401,402,403,404,405,413,415,422,429].includes(response.status) ? {rejected:true} : null;
+  }
   const choice=body?.choices?.[0];
   let draft=null;
   if (choice?.finish_reason==="stop") {
@@ -230,7 +251,14 @@ async function deepSeek(env,payload) {
   return {draft,usage:body?.usage};
 }
 
-export async function api(request,env,origin,previewProvider=null,now=Date.now()) {
+export function workerApi(request,env,origin,ctx) {
+  // Keep the very same request alive to settle it even if the browser disconnects.
+  const response=api(request,env,origin);
+  ctx?.waitUntil(response);
+  return response;
+}
+
+export async function api(request,env,origin,previewProvider=null,now) {
   const url=new URL(request.url);
   const headers={"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store",
     "X-Content-Type-Options":"nosniff","Vary":"Origin"};
@@ -254,7 +282,9 @@ export async function api(request,env,origin,previewProvider=null,now=Date.now()
     const body=await readBytes(request.body,24576);
     if (!fields(body,["requestId","material"]) || !uuid.test(body.requestId) || !validMaterial(task,body.material))
       return reply(400,{error:"invalid"});
+    now??=Date.now();
     const day=beijingDay(now),subject=await identify(day,visitor,network,env.QUOTA_SECRET),limits=options(env);
+    await expireHolds(env.DB,day,now);
     const preview=!!previewProvider;
     const balance=amount=>report(env.DB,subject,limits,now,preview,amount);
     if (task==="quota") return reply(200,{quota:(await balance()).quota});
@@ -268,13 +298,15 @@ export async function api(request,env,origin,previewProvider=null,now=Date.now()
       const error=blocked || "duplicate";
       return reply(error==="duplicate"?409:429,{error,quota});
     }
-    let result=null, charged=held;
+    let output=null, result=null;
     try {
-      const output=previewProvider ? await previewProvider(task,body.material) : await deepSeek(env,payload);
-      charged=billedUnits(output.usage,now,held);
+      output=previewProvider ? await previewProvider(task,body.material) : await deepSeek(env,payload);
+    } catch { /* No receipt. Keep the temporary hold, never forward provider errors. */ }
+    if (output) {
+      const charged=output.rejected ? 0 : billedUnits(output.usage,now,held);
       result=parseResult(task,output.draft,body.material);
-    } catch { /* Never forward or log credentials, raw submissions or provider errors. */ }
-    await settle(env.DB,subject,body.requestId,result?"ok":"failed",charged);
+      await settle(env.DB,subject,body.requestId,result?"ok":"failed",charged);
+    }
     const {quota}=await balance();
     if (!result) return reply(502,{error:preview?"preview":"provider",quota});
     return reply(200,{result,quota});
