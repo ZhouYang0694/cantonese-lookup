@@ -148,6 +148,11 @@ def run(browser, url):
         expect(progress).to_have_count(len(STEPS))
         expect(stages).to_contain_text(STEPS)
         check_glass("#methodExamples,#methodSteps button,#methodFormat,#methodWords button,.method-controls")
+        # On mobile a stretched grid cell used to leave unused glass after 'next'.
+        assert play.evaluate("""button=>{
+          const group=button.parentElement.getBoundingClientRect(), b=button.getBoundingClientRect();
+          return Math.abs((group.left+group.right)-(b.left+b.right))<1;
+        }"""), "Playback is not centered in the control group"
         assert "保留原词" not in css("#methodPage").inner_text()
         for topic in ["DeepSeek","维基词典","Tatoeba"]:
             expect(css("#methodPage .method-note")).to_contain_text(topic)
@@ -267,6 +272,9 @@ def run(browser, url):
     assert not tasks and not external
     assert not any(a.startswith("assets/parts/") for a in assets)
     check_glass(".brand,.tools,.settings-panel,.section-search,.play-icon,#enhance")
+    check_glass("#suggestions a[data-word]")
+    expect(css("#suggestions a")).to_have_text(SAMPLES)
+    expect(css("#suggestions > span").first).to_have_text("试试看")
     expect(css(".section-search .glass-key")).to_have_count(3)
     search=css("#searchForm .section-search")
     rim=search.evaluate("el=>getComputedStyle(el).getPropertyValue('--nav-rim')")
@@ -636,6 +644,12 @@ def samples(browser,url):
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(url) else r.abort())
     page.goto(url)
     expect(page.locator("#suggestions a")).to_have_text(SAMPLES)
+    search = page.locator("#searchForm .inputrow")
+    empty_height = search.bounding_box()["height"]
+    page.locator("#query").fill("看")
+    expect(page.locator("#clearQuery")).to_be_visible()
+    assert search.bounding_box()["height"] == empty_height, "Clear button resized search field"
+    page.locator("#clearQuery").tap()
     for term,example in zip(SAMPLES,["充电宝","看球","紅蘿蔔"]):
         page.locator("#methodLink").tap()
         page.locator("#methodExamples").get_by_text(term,exact=True).tap()

@@ -149,7 +149,7 @@ html[data-theme=dark] #methodPage {
   #methodPlayer {grid-template-columns:1fr auto;margin-top:16px;gap:12px 8px}
   .method-annotation {grid-column:1/-1;grid-row:2}
   .method-controls button {width:40px}
-  .method-controls {gap:8px}
+  .method-controls {gap:8px;justify-self:start}
   #methodSpeed {width:48px}
   #methodTraceTitle {font-size:var(--type-control)}
 }
