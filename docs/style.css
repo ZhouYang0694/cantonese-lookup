@@ -45,10 +45,13 @@ h2,h3 {font:520 18px/28px var(--title)}
 .brand {display:grid;place-items:center;margin-right:auto;flex:none;border-radius:14px;width:44px;height:44px;color:var(--ink)}
 .brand-mark {width:30px;height:30px;display:block;background:currentColor;mask:url("./assets/dodecahedron.svg") center /contain no-repeat;-webkit-mask:url("./assets/dodecahedron.svg") center /contain no-repeat}
 .method-link,.tools {height:46px;display:flex;align-items:center;justify-content:center;font-size:var(--type-control)}
-.lookup-heading {display:flex;align-items:center;gap:var(--space-6)}
+.lookup-heading {display:flex;gap:var(--space-6)}
+.lookup-heading,.lookup-heading h1 {align-items:flex-end}
 .method-link {gap:var(--space-1);color:var(--secondary);white-space:nowrap}
-#methodLink {color:var(--link);font-weight:500}
-#methodLink:hover {color:var(--link-hover)}
+#methodLink {position:relative;height:auto;line-height:1.5;color:var(--link);font-weight:500}
+#methodLink::before {content:"";position:absolute;inset:-12px 0}
+#methodLink:hover {color:var(--link-hover);text-decoration:none}
+#methodLink:hover::after {content:"";position:absolute;inset-inline:0;bottom:0;border-bottom:1px solid currentColor}
 #methodLink span {font-size:1.12em;line-height:1}
 .brand:hover {color:var(--link);text-decoration:none}
 .tools {padding-inline:6px}
@@ -325,7 +328,7 @@ footer.shell {margin-top:var(--section-gap);padding-block:20px 40px}
   .tools .theme-toggle {width:30px}
 }
 @media (max-width:480px) {
-  .lookup-heading {align-items:flex-start;justify-content:space-between;gap:var(--space-2)}
+  .lookup-heading {justify-content:space-between;gap:var(--space-2)}
   .lookup-heading h1 {row-gap:var(--space-1)}
   .lookup-heading h1 span:lang(en) {flex-basis:100%}
 }

@@ -105,7 +105,16 @@ def run(browser, url):
           const title=link.previousElementSibling;
           const zh=title.firstElementChild.getBoundingClientRect(),en=title.lastElementChild.getBoundingClientRect();
           const a=link.getBoundingClientRect();
-          return a.left>Math.max(zh.right,en.right) && Math.abs(a.top+a.height/2-zh.top-zh.height/2)<3;
+          // The English subtitle wraps below the Chinese title on narrow screens.
+          return a.left>Math.max(zh.right,en.right) && Math.abs(a.bottom-en.bottom)<1 &&
+            (en.top>=zh.bottom || Math.abs(en.bottom-zh.bottom)<1);
+        }""")
+        entry.hover()
+        assert entry.evaluate("""link=>{
+          const line=getComputedStyle(link,"::after");
+          return getComputedStyle(link).textDecorationLine==="none" &&
+            line.borderBottomStyle==="solid" && parseFloat(line.borderBottomWidth)>0 &&
+            Math.abs(parseFloat(line.width)-link.getBoundingClientRect().width)<1;
         }""")
         entry.click()
         expect(css("#methodPage")).to_be_visible()
@@ -229,7 +238,10 @@ def run(browser, url):
         assert "每个粤拼按钮" not in proof.inner_text()
     page.goto(url)
     expect(css("#previewNote")).to_be_visible()
-    expect(css("#quotaLabel")).to_have_text("预算")
+    expect(css("#quotaLabel")).to_have_text("限额")
+    expect(css("#aiSummary")).to_have_accessible_name("今日 DeepSeek 限额")
+    expect(css(".settings-panel h2")).to_have_text("今日 AI 限额")
+    expect(css("#refreshQuota")).to_have_text("刷新限额")
     assert not tasks and not external
     assert not any(a.startswith("assets/parts/") for a in assets)
     expect(css("#homeWord")).to_have_text("瞓覺覺豬")
@@ -567,7 +579,7 @@ def expansion_and_fallback(browser, url):
     block=True
     submit("充电宝")
     expect(css("#quotaBalance")).to_have_text("¥0.00")
-    expect(css("#aiNotice")).to_contain_text("预算不足")
+    expect(css("#aiNotice")).to_contain_text("限额不足")
     expect(css("#enhance")).to_be_hidden()
     expect(css(".card h3")).to_have_text(["尿袋","充電寶","奶媽"])
     expect(css(".card .meters")).to_have_text(["常用度资料不足"]*3)

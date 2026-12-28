@@ -1839,8 +1839,8 @@
     const money=fen=>"¥"+(fen/100).toFixed(2);
     byId("quotaBalance").textContent=remainingFen===0 && !next.limited?"< ¥0.01":money(remainingFen);
     byId("quotaLimit").textContent=money(limitFen);
-    byId("chatQuota").textContent=next.preview?"离线示例":next.limited?"今日预算已用完":"";
-    byId("keyStatus").textContent=next.limited?"今日 AI 预算已用完，仍可查词和听读音。":
+    byId("chatQuota").textContent=next.preview?"离线示例":next.limited?"今日限额已用完":"";
+    byId("keyStatus").textContent=next.limited?"今日 AI 限额已用完，仍可查词和听读音。":
       next.preview?"离线样例模拟用量，不产生实际费用。":"含进行中请求的预留费用，实际费用以账单为准。";
     byId("previewNote").hidden=!next.preview;
     if(next.preview) {
@@ -1848,12 +1848,12 @@
       byId("privacy").textContent=replay?"AI 结果来自之前的查询":"本地演示 · AI 使用离线样例";
       if (replay) {
         byId("previewNote").textContent="本地预览时，词典照常检索，AI 辨析只展示之前保存的结果，不会扣费。";
-        byId("keyStatus").textContent="本地预览中的预算仅供演示，不会扣费。";
+        byId("keyStatus").textContent="本地预览中的限额仅供演示，不会扣费。";
       }
     }
   }
   const apiErrors = {
-    budget:"剩余预算不足以完成这次请求，仍可查词和听读音。",
+    budget:"今日剩余限额不足，仍可查词和听读音。",
     rate:"请求太快了，请稍后再试。",
     denied:"这个页面暂时不能访问 AI 服务。",
     invalid:"内容过长或格式不合适，请简短一些。",
@@ -2030,7 +2030,7 @@
     const button=node("button","textbutton",sourceText?"AI 补译":"AI 补例句");
     const message=node("span","meta");
     message.setAttribute("role","status");
-    button.type="button";button.title="使用全站共享 AI 预算";
+    button.type="button";button.title="使用全站共享 AI 限额";
     unit.controls.append(button,message);
     button.addEventListener("click",async()=>{
       state.edits++;
