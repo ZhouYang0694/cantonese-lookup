@@ -107,7 +107,6 @@
     el("lookupPage").hidden = method;
     el("methodPage").hidden = !method;
     document.title = (method ? "查询原理" : q ? q : "粤语怎么说") + " · Cantonese Lookup";
-    el("methodLink").hidden = method;
     el("backToQuery").hidden = !method;
     if (method || q) audio.pause();
     if (paneChange) {

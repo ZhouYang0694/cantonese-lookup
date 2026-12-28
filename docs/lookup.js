@@ -1843,14 +1843,12 @@
     byId("keyStatus").textContent=next.limited?"今日 AI 预算已用完，仍可查词和听读音。":
       next.preview?"离线样例模拟用量，不产生实际费用。":"含进行中请求的预留费用，实际费用以账单为准。";
     byId("previewNote").hidden=!next.preview;
-    byId("quotaLabel").textContent=next.preview?"示例预算":"预算";
     if(next.preview) {
       byId("quotaPolicy").textContent="点选搜索框下方的示例可体验完整流程。";
-      byId("privacy").textContent=replay?"本地预览 · AI 实测回放":"本地演示 · AI 使用离线样例";
+      byId("privacy").textContent=replay?"AI 结果来自之前的查询":"本地演示 · AI 使用离线样例";
       if (replay) {
-        byId("previewNote").textContent="AI 辨析采用实测回放，词典实时检索。预览不扣费。";
-        byId("keyStatus").textContent="本地回放，不产生实际费用。";
-        byId("quotaLabel").textContent="实测回放";
+        byId("previewNote").textContent="本地预览时，词典照常检索，AI 辨析只展示之前保存的结果，不会扣费。";
+        byId("keyStatus").textContent="本地预览中的预算仅供演示，不会扣费。";
       }
     }
   }
@@ -1862,7 +1860,7 @@
     duplicate:"这次请求已处理，请刷新额度。",
     unavailable:"AI 服务暂不可用，仍可使用基础词典。",
     provider:"DeepSeek 暂未返回可用结果，保留词典结果。",
-    preview:replay?"本次检索与记录不同，仅展示词典结果。":"这个词暂未配置离线样例。",
+    preview:replay?"这次查询没有匹配的 AI 示例，仅显示词典结果。":"这个词暂未配置离线样例。",
   };
   let requestNumber = 0;
   async function gatewayCall(task,material,signal) {

@@ -17,7 +17,6 @@
 <body>
 <header class="masthead shell">
   <a class="glass-surface brand" href="https://zhouyang0694.github.io/portfolio/" aria-label="返回周旸的作品集" title="返回作品集"><span class="brand-mark"></span></a>
-  <a href="#method" class="method-link" id="methodLink">查询原理</a>
   <a href="./" class="method-link" id="backToQuery" hidden><span aria-hidden="true">←</span> 返回查词</a>
   <div class="glass-surface tools">
     <details id="aiSettings" class="settings">
@@ -39,7 +38,10 @@
 </header>
 <main class="shell">
 <div id="lookupPage">
-  <h1><span>粤语怎么说</span><span lang="en">Cantonese Lookup</span></h1>
+  <div class="lookup-heading">
+    <h1><span>粤语怎么说</span><span lang="en">Cantonese Lookup</span></h1>
+    <a href="#method" class="method-link" id="methodLink">查询原理<span aria-hidden="true">↗</span></a>
+  </div>
   <form id="searchForm" role="search">
     <label for="query" class="visually-hidden">输入普通话词语或短语</label>
     <div class="inputrow glass-surface search">
@@ -96,7 +98,7 @@
     <div id="searchInfo" hidden>
       <ol class="steps" id="steps"></ol>
       <div id="trace"></div><p id="status" class="meta"></p>
-      <a href="#method">了解查询原理 →</a>
+      <a href="#method">查询原理 <span aria-hidden="true">↗</span></a>
     </div>
     <div id="contexts" class="suggestions" hidden></div>
     <p id="aiNotice" class="status" role="status"></p>

@@ -98,7 +98,16 @@ def run(browser, url):
     def check_method(current=False):
         # A standalone link keeps the query intact, including any context.
         before = list(tasks)
-        css("#methodLink").click()
+        entry = css("#lookupPage .lookup-heading #methodLink")
+        expect(entry).to_have_accessible_name("查询原理")
+        expect(entry).to_contain_text("↗")
+        assert entry.evaluate("""link=>{
+          const title=link.previousElementSibling;
+          const zh=title.firstElementChild.getBoundingClientRect(),en=title.lastElementChild.getBoundingClientRect();
+          const a=link.getBoundingClientRect();
+          return a.left>Math.max(zh.right,en.right) && Math.abs(a.top+a.height/2-zh.top-zh.height/2)<3;
+        }""")
+        entry.click()
         expect(css("#methodPage")).to_be_visible()
         expect(css("#lookupPage")).to_be_hidden()
         expect(css("#methodLink")).to_be_hidden()
@@ -111,6 +120,7 @@ def run(browser, url):
         assert "保留原词" not in css("#methodPage").inner_text()
         for topic in ["DeepSeek","维基词典","Tatoeba"]:
             expect(css("#methodPage .method-note")).to_contain_text(topic)
+        expect(css("#methodMode")).to_have_text("本次查询" if current else "查询示例")
         if current:
             expect(css("#methodCurrent")).to_have_attribute("aria-pressed","true")
             expect(css("#methodTry")).to_be_hidden()
@@ -219,6 +229,7 @@ def run(browser, url):
         assert "每个粤拼按钮" not in proof.inner_text()
     page.goto(url)
     expect(css("#previewNote")).to_be_visible()
+    expect(css("#quotaLabel")).to_have_text("预算")
     assert not tasks and not external
     assert not any(a.startswith("assets/parts/") for a in assets)
     expect(css("#homeWord")).to_have_text("瞓覺覺豬")

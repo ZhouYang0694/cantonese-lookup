@@ -242,7 +242,7 @@
     for (const button of tabs) button.setAttribute("aria-pressed",String(button===tab));
     measure(animate);
     const live=tab===current, name=tab.textContent;
-    el("Mode").textContent=live?"本次查询":"实测回放";
+    el("Mode").textContent=live?"本次查询":"查询示例";
     el("Question").textContent=live?"「"+(latest.context || latest.query)+"」的说法是怎么找到的？":questions[tabs.indexOf(tab)-1];
     el("Try").hidden=live;
     if (live) {display(latest);return;}
@@ -251,7 +251,7 @@
     el("Try").textContent="试查「"+name+"」 →";
     if (!records) {
       flow.hidden=true;
-      el("Status").textContent="正在读取实测记录…";
+      el("Status").textContent="正在加载查询示例…";
       records=fetch("./assets/method-samples.json").then(response=>{
         if (!response.ok) throw Error();
         return response.json();
@@ -265,7 +265,7 @@
       records=null;
       if (tab!==activeTab) return;
       flow.hidden=true;
-      el("Status").textContent="暂时无法载入回放。可以重新选择示例，或直接试查。";
+      el("Status").textContent="暂时无法加载示例。请重试，或点「试查」直接查词。";
     }
   }
   tabs.forEach(button=>{button.onclick=()=>select(button);});
