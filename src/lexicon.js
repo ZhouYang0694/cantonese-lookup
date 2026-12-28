@@ -38,7 +38,7 @@
     while (blockJobs.size > 16) blockJobs.delete(blockJobs.keys().next().value);
     return job;
   }
-  async function loadDictionary(query, groups, reverse, signal, extra = []) {
+  async function loadDictionary(query, groups, reverse, signal, extra = [], mandarin = []) {
     const used = new Set();
     try {
       if (!directoryJob) directoryJob = directory().catch(e => { directoryJob = null; throw e; });
@@ -78,13 +78,15 @@
           else partial=true;
         }
       }
-      byName(query);
+      // Each Mandarin alias gets the same bounded one-hop recall as a direct query.
+      const names=[query,...mandarin];
+      for (const name of names) byName(name);
       const seeds = [...needed];
-      for (const g of [...groups,...(mandarinOnly.get(key(query)) || [])]) {
+      for (const g of [...groups,...names.flatMap(name=>mandarinOnly.get(key(name)) || [])]) {
         for (const name of g.aliases || []) byName(name);
         if (g.words || g.by) for (const [word] of groupWords(g)) byForm(word);
       }
-      for (const name of extra) byName(name);
+      for (const name of extra) byForm(name);
       await hydrate();
       // Match the one-hop expansion in dictionaryCandidates. No recursive fan-out.
       for (const id of seeds) {

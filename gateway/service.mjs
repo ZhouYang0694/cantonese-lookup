@@ -4,15 +4,15 @@ const caps = {expand: 900, analyze: 3200, example: 650, chat: 1800};
 const instructions = {
   expand: [
     "你是普通话和粤语词典编辑。把 query 拆成日常使用的独立意思，若提供 context，只分析这个语境。先理解意思，再同时扩展普通话近义说法和香港、广州常见粤语词头。",
-    "只输出 JSON。例如查询看可返回 {\"senses\":[{\"label\":\"看书\",\"meaning\":\"阅读书籍\",\"mandarin\":[\"阅读\",\"看书\"],\"cantonese\":[\"睇書\"]}]}。",
-    "最多五义，每义给简短的具体情景 label、简体中文释义 meaning、最多三个自然普通话词语 mandarin 和最多三个繁体粤语词头 cantonese。看电影、看书、看医生、看管东西、探望朋友是不同用法。单义词只给一项，不把近义说法拆成多个义项，不猜测读音或出处。"
+    '只输出 JSON，格式 {"senses":[{"label":"具体搭配","meaning":"简体释义","mandarin":["普通话近义词"],"cantonese":["常用粤语词或短语"]}]}。',
+    "单义词只给一项。名物优先找真实的日常别称，避免只转换简繁。不要把同义词拆成多义。多义动词按日常搭配和动作分开，最多五种。每个 label 只写一个可直接查询的普通话搭配，不并列，不带括号。动词尽量选不同动作或不同读音，每项保留原动词。每义优先给可反查的普通话核心动词或名词，再给具体短语。查动词时，粤语第一项给符合场景的完整搭配，第二项再给常用词头。查名词只给名称和别称，不造句。粤语使用繁体字。每种语言最多三个，不猜读音或出处。"
   ].join("\n"),
   analyze: [
     "你是粤语词典校对员。只分析用户提供的普通话检索词 query 与候选 candidates。如有 context，只判断该语境。每个候选的 evidence 是检索到的义项。词头、反查或扩词命中不等于词义相同，逐义选择。",
-    "逐一评估每个候选，口语以香港日常交谈为准，书面以正式中文为准，并可补充最多两个自然、确切的粤语说法。区分同形异义、地域、语境和书面语。万能上位词不算同义。没有资料时坦诚说明。不能虚构词典编号、统计频次或出处。",
+    "contexts 是检索线索，可能不准确。按具体词义给出搭配，单字动词尤其需要用不同宾语说明区别。区分当地惯称和仅字面相似的词形。逐一评估每个候选并按推荐顺序返回，根据地区资料兼顾广州、香港、澳门。口语按所述地区的日常交谈估计，书面按正式中文估计，并可补充最多两个自然、确切的粤语说法。区分同形异义、地域、语境和书面语。万能上位词不算同义。没有资料时坦诚说明。不能虚构词典编号、统计频次或出处。",
     "只输出 JSON 对象。示例格式 " +
     '{"explanation":"简短普通话比较，说明什么时候选哪个说法","items":[{"word":"原候选或补充粤语词形","fit":"yes","ids":["d123/0"],"scope":"general","meaning":"表示的意思","usage":"适用语境","spoken":4,"written":2,"jyutping":"","example":"","translation":""}]}。',
-    "fit 取 yes、context、maybe、no。ids 只选当前候选 evidence 的同义编号，新增词填空数组。scope 取 general 或 narrow。spoken 和 written 是对应义项口语与正式书面语常见程度，从 1 极少见至 5 很常用，不确定填 null。",
+    "fit 只判断词义。通用同义填 yes，限特定搭配、地区或语体的同义填 context 并说明范围，不确定词义才填 maybe，不同义填 no。不能因为罕用或仅部分地区使用就把有明确同义证据的词填成 maybe。usage 仅向学习者解释用法，不能提候选、编号、检索或技术字段。ids 选全当前候选 evidence 中义项明确吻合的编号，新增词填空数组。scope 取 general 或 narrow。spoken 和 written 是对应义项口语与正式书面语常见程度，从 1 极少见至 5 很常用，不确定填 null。",
     "仅在缺音或新增词且有把握时填数字声调粤拼。为每个符合语境的说法写一句简明的使用建议，并给所选义项的例句补齐普通话译文，原句存在就照原文翻译，不要改写或再造原句。没有原句才补写一句含目标词的自然粤语整句，并给简体普通话译文。原句属于别的义项时，不能冒用，给正确义项另写一句。"
   ].join("\n"),
   example: [
@@ -38,7 +38,8 @@ const fields = (obj,allowed) => plain(obj) && Object.keys(obj).every(k=>allowed.
 const clip = (s,n) => typeof s==="string" ? s.trim().slice(0,n) : "";
 const ordinary = s => short(s,48,false) && !/[[\]{}<>|\n]/u.test(s);
 const list = (n,size) => value => array(value,n,x=>short(x,size));
-const validItem = c => fields(c,["word","evidence","regions","example","needsReading"]) &&
+const validItem = c => fields(c,["word","evidence","regions","example","needsReading","contexts"]) &&
+  (c.contexts===undefined || array(c.contexts,5,s=>ordinary(s) && s.length<=18)) &&
   short(c.word,80,false) && list(3,80)(c.regions) && short(c.example,180) && typeof c.needsReading==="boolean" &&
   array(c.evidence,4,e=>fields(e,["id","gloss"]) && short(e.id,90,false) && short(e.gloss,90));
 const validChatResult = r => fields(r,["word","meanings","reading","example","source","usage"]) &&
@@ -167,8 +168,9 @@ function parseResult(task,draft,material) {
       if (!plain(entry) || !ordinary(entry.label) || entry.label.length>18 || seen.has(entry.label.trim())) continue;
       const label=entry.label.trim(),meaning=clip(entry.meaning,80);
       // Leave room for later senses. Never allow a model reply to initiate an unbounded search.
-      const limit=Math.min(3,Math.max(1,Math.floor((remaining-2*(4-senses.length))/2)));
-      const mandarin=terms(entry.mandarin).slice(0,limit),cantonese=terms(entry.cantonese).slice(0,limit);
+      const share=Math.floor(remaining/(material.context?1:5-senses.length));
+      const mandarin=terms(entry.mandarin).slice(0,Math.floor(share/2));
+      const cantonese=terms(entry.cantonese).slice(0,share-mandarin.length);
       if (!mandarin.length && !cantonese.length) continue;
       remaining-=mandarin.length+cantonese.length;
       seen.add(label);

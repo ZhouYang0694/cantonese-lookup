@@ -11,7 +11,9 @@
     byId("privacy").hidden=true;
     byId("toggleTheme").parentElement.classList.add("no-service");
   }
-  // The loopback demo can answer only its fixtures. Other searches stay dictionary-only.
+  // Recordings are local-only. Follow-up questions and new translations
+  // cannot be served by a replay, so do not offer those controls.
+  const replay=local?.dataset?.replay==="true";
   const demoQueries=local && local.dataset.examples?new Set(local.dataset.examples.split(",").map(decodeURIComponent)):null;
   const modelSession = request => !!service && (!demoQueries || demoQueries.has(request?.context || request?.query));
   const trimText = (s,n) => typeof s === "string" ? s.trim().slice(0,n) : "";
@@ -42,7 +44,12 @@
     byId("quotaLabel").textContent=next.preview?"示例预算":"预算";
     if(next.preview) {
       byId("quotaPolicy").textContent="点选搜索框下方的示例可体验完整流程。";
-      byId("privacy").textContent="本地演示 · AI 使用离线样例";
+      byId("privacy").textContent=replay?"本地预览 · AI 实测回放":"本地演示 · AI 使用离线样例";
+      if (replay) {
+        byId("previewNote").textContent="AI 辨析采用实测回放，词典实时检索。预览不扣费。";
+        byId("keyStatus").textContent="本地回放，不产生实际费用。";
+        byId("quotaLabel").textContent="实测回放";
+      }
     }
   }
   const apiErrors = {
@@ -53,7 +60,7 @@
     duplicate:"这次请求已处理，请刷新额度。",
     unavailable:"AI 服务暂不可用，仍可使用基础词典。",
     provider:"DeepSeek 暂未返回可用结果，保留词典结果。",
-    preview:"这个词暂未配置离线样例。",
+    preview:replay?"本次检索与记录不同，仅展示词典结果。":"这个词暂未配置离线样例。",
   };
   let requestNumber = 0;
   async function gatewayCall(task,material,signal) {
@@ -149,21 +156,18 @@
     const supplied=new Set(sent?.evidence.map(s=>s.id) || []);
     const ids=row.ids.filter(id=>supplied.has(id) &&
       (id.startsWith("d")?card.senses.has(id.slice(1)):card.groups.has(id.slice(1))));
-    if (card.guide && ids.length && !ids.includes("d"+card.guide.sense) && !ids.includes("g"+card.guide.sense)) return;
-    const modelOnly=!ids.length && !card.guide;
+    const modelOnly=!ids.length;
     // Missing or foreign IDs must not erase a dictionary sense already found.
     // An unverified suggestion is useful only when no supporting sense was available.
     if (modelOnly && (supplied.size || card.support?.ids.length)) return;
     if (modelOnly && !row.meaning && !row.usage) return;
-    if (!card.guide) {
-      // A reviewed word is not proof for all its dictionary meanings.
-      const selectedGroups=ids.filter(id=>id[0]==="g").map(id=>card.groups.get(id.slice(1)));
-      for(const [id,s] of card.senses) {
-        s.sameSpelling=!ids.includes("d"+id) && !selectedGroups.some(g=>confirmsSense(s.entry,s.idx,g));
-      }
-      for(const [id,g] of card.groups) if (!ids.includes("g"+id) &&
-        ![...card.senses.values()].some(s=>!s.sameSpelling && confirmsSense(s.entry,s.idx,g))) card.groups.delete(id);
+    // A reviewed word is not proof for all its dictionary meanings.
+    const selectedGroups=ids.filter(id=>id[0]==="g").map(id=>card.groups.get(id.slice(1)));
+    for(const [id,s] of card.senses) {
+      s.sameSpelling=!ids.includes("d"+id) && !selectedGroups.some(g=>confirmsSense(s.entry,s.idx,g));
     }
+    for(const [id,g] of card.groups) if (!ids.includes("g"+id) &&
+      ![...card.senses.values()].some(s=>!s.sameSpelling && confirmsSense(s.entry,s.idx,g))) card.groups.delete(id);
     const meanings=modelOnly?[row.meaning || row.usage || card.word]:[];
     const decision={...row,ids,meaningIds:modelOnly?["m0"]:[],byId:new Map(),primary:ids[0] || (modelOnly?"m0":undefined)};
     card.reviewed=true;
@@ -218,7 +222,7 @@
   }
   function offerSample(unit,state,id) {
     if (unit.example?.data.cn || unit.controls.childElementCount) return;
-    if (!modelSession(state.request)) {
+    if (replay || !modelSession(state.request)) {
       if (!unit.example) unit.slot.replaceChildren(node("p","meta","暂无可靠例句。"));
       return;
     }
@@ -249,14 +253,14 @@
     byId("question").value="";byId("chatStatus").textContent="";byId("askButton").disabled=false;
   }
   function updateChat(state) {
-    if (!modelSession(state.request) || state.signal.aborted) return;
+    if (replay || !modelSession(state.request) || state.signal.aborted) return;
     if (chatState?.ctl!==state.ctl) chatState={...state.request,ctl:state.ctl,history:[],usedExamples:new Set(),busy:false};
     chatState.cards = state.views.slice(0,8).map(view => {
       for (const text of view.card.shownExamples || []) chatState.usedExamples.add(text);
       const row=evidenceRow(view);
       const first=view.units?.[0]?.example?.data;
       return {word:row.word,meanings:row.evidence.map(e=>e.gloss).slice(0,2),reading:[...readingFor(view.card).main.keys()].slice(0,2),
-        example:row.example,source:first?exampleProviders[first.provider]:"",usage:view.card.guide?.usage || view.card.ai?.usage || ""};
+        example:row.example,source:first?exampleProviders[first.provider]:"",usage:view.card.ai?.usage || ""};
     });
     byId("chat").hidden=false;
   }

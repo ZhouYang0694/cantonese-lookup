@@ -93,7 +93,7 @@
   });
   window.addEventListener("resize",placeTip);
   function frequencyMeters(card) {
-    const row=node("div","meters"),info=card.guide || card.ai;
+    const row=node("div","meters"),info=card.ai;
     const labels=["","极少用","较少用","偶尔用","较常用","很常用"];
     if (info?.spoken || info?.written) {
       for (const [name,value] of [["口语",info.spoken],["书面",info.written]]) {
@@ -529,7 +529,7 @@
     while (blockJobs.size > 16) blockJobs.delete(blockJobs.keys().next().value);
     return job;
   }
-  async function loadDictionary(query, groups, reverse, signal, extra = []) {
+  async function loadDictionary(query, groups, reverse, signal, extra = [], mandarin = []) {
     const used = new Set();
     try {
       if (!directoryJob) directoryJob = directory().catch(e => { directoryJob = null; throw e; });
@@ -569,13 +569,15 @@
           else partial=true;
         }
       }
-      byName(query);
+      // Each Mandarin alias gets the same bounded one-hop recall as a direct query.
+      const names=[query,...mandarin];
+      for (const name of names) byName(name);
       const seeds = [...needed];
-      for (const g of [...groups,...(mandarinOnly.get(key(query)) || [])]) {
+      for (const g of [...groups,...names.flatMap(name=>mandarinOnly.get(key(name)) || [])]) {
         for (const name of g.aliases || []) byName(name);
         if (g.words || g.by) for (const [word] of groupWords(g)) byForm(word);
       }
-      for (const name of extra) byName(name);
+      for (const name of extra) byForm(name);
       await hydrate();
       // Match the one-hop expansion in dictionaryCandidates. No recursive fan-out.
       for (const id of seeds) {
@@ -691,6 +693,7 @@
     if (direct.some(g=>g.net)) basis="普通话词网与香港粤语词网收在同一义项";
     else if (direct.some(g=>g.entryLabel)) basis="维基词典收录了这个儿语用法";
     else if (direct.length) basis="维基词典地区词表直接对应这个义项";
+    else if (card.redirects?.size) basis="《粤典》原词释义和近义词都指向这一说法";
     else if (matched.length) basis="《粤典》义项与搜索词的词典释义吻合";
     else if (indexed.length) basis="《粤典》普通话反查索引命中，具体义项待核实";
     card.support={level,basis,ids,indexed};
@@ -705,6 +708,7 @@
   }
   function sourceStrength(card,id) {
     const support=card.support;
+    if (!card.expanded && card.redirects?.has(id)) return 87;
     if (support?.ids.includes(id)) return id.startsWith("g") && card.groups.get(id.slice(1))?.net?90:86;
     return support?.indexed.includes(id)?40:0;
   }
@@ -755,10 +759,13 @@
       const applies=accepted && (chosen || (!selected.size && main && (id==="word" || id.startsWith("m"))));
       const detail=accepted?related.map(k=>decision.byId.get(k)).find(Boolean):null;
       const fit=applies?decision.fit:accepted?null:decision?.fit;
-      const spoken=detail?.spoken || (main?card.ai?.spoken:null) || null;
-      const written=detail?.written || (main?card.ai?.written:null) || null;
-      const scope=applies?(detail?.scope || (main?decision.scope:"general")):"general";
-      const usage=applies?(detail?.usage || (main?decision.usage:"")):"";
+      // A single usage assessment applies to every corroborating ID
+      // selected for the same reading, not to an unrelated homograph.
+      const assessed=main || (applies && !decision.byId.size);
+      const spoken=detail?.spoken || (assessed?card.ai?.spoken:null) || null;
+      const written=detail?.written || (assessed?card.ai?.written:null) || null;
+      const scope=applies?(detail?.scope || (assessed?decision.scope:"general")):"general";
+      const usage=applies?(detail?.usage || (assessed?decision.usage:"")):"";
       const profile=scoreMeaning({source,fit,linked,spoken,written,scope,usage,conflict:fit==="no" && !!decision?.difference});
       byId.set(id,profile);
     }
@@ -865,6 +872,14 @@
         if (entry.defs.length===1 || contexts.some(c=>confirmsSense(entry,idx,c))) remember(entry,idx);
       }
     }
+    // A direct cross-reference ("同…") can confirm a synonym even when
+    // the two dictionaries used different English glosses for it. Require
+    // an explicit synonym edge and matching source/target senses as well.
+    const redirects=new Map();
+    for (const entry of headwords) for (const def of entry.defs) {
+      const match=lines(def.yue).match(/^同([^，；。\s]+)$/u);
+      if (match) redirects.set(key(match[1]),entry);
+    }
     // Snapshot the original senses. Newly discovered words never recursively seed a search.
     for (const [id,{entry,idx}] of seeds) {
       const english=glossOptions(lines(entry.defs[idx].eng));
@@ -878,8 +893,14 @@
       for (const synonym of entry.sims || []) {
         for (const other of dictionary.byForm.get(key(synonym)) || []) {
           for (const n of other.defs.keys()) {
-            if (confirmsSense(other,n,context) && (!parents.length || parents.some(c=>confirmsSense(other,n,c)))) {
-              recordMatch(cards,other,n,"",{origin:"《粤典》「"+entry.variants[0].w+"」的近义词"});
+            if (!confirmsSense(other,n,context)) continue;
+            const redirect=headwords.includes(entry) && redirects.get(key(synonym));
+            if (!redirect && parents.length && !parents.some(c=>confirmsSense(other,n,c))) continue;
+            recordMatch(cards,other,n,"",{origin:"《粤典》「"+entry.variants[0].w+"」的近义词"});
+            if (redirect) for (const {w} of other.variants) {
+              const c=candidate(cards,w);
+              (c.redirects ||= new Set()).add("d"+other.id+"/"+n);
+              source(c,hkSource(redirect,redirect.variants[0].w));
             }
           }
         }
@@ -1085,15 +1106,24 @@
   function audioStatus() {
     const message=node("p","audiostatus");message.setAttribute("role","status");return message;
   }
+  function proofRow(label,...items) {
+    const row=node("div","proof-row"),body=node("div","proof-body");
+    body.append(...items);
+    row.append(node("span","proof-label",label),body);
+    return row;
+  }
   function proofLabels(proofs) {
     const kinds=new Set(proofs.map(p=>p.kind));
     if (kinds.has("words")) kinds.delete("list");
     return Object.keys(readingNames).filter(k=>kinds.has(k)).map(k=>readingNames[k]).join(" · ");
   }
   function proofLines(proofs) {
+    const seen=new Set();
     return proofs.map(p=>{
-      const line=node("p","meta",p.detail);
-      if (p.link) line.append(" ",external(p.link));
+      const line=node("p","",p.detail);
+      if (p.link && !seen.has(p.link[1])) {
+        line.append(" ",external(p.link));seen.add(p.link[1]);
+      }
       return line;
     });
   }
@@ -1111,8 +1141,8 @@
     bar.append(node("code","",reading),button);
     // Show the primary pronunciation's evidence just once in the card notes.
     // A reading that belongs to another sense keeps its evidence next to that sense.
-    const content=node("div",""),trigger=insideDetails?node("summary","reading-source"):null;
-    const audioCredit=audioSourceNote(button,"音频按这行粤拼播放，可在试听后查看音源。");
+    const content=node("div","reading-proof"),trigger=insideDetails?node("summary","reading-source"):null;
+    const audioCredit=audioSourceNote(button,"");
     if (trigger) {
       const credit=node("details","reading-detail");
       credit.append(trigger,content);bar.append(credit);
@@ -1125,9 +1155,19 @@
         const names=proofLabels(proofs);
         trigger.textContent=names;trigger.setAttribute("aria-label","读音来源 · "+names);
       }
-      content.replaceChildren(...proofLines(proofs));
-      if (!trigger) content.prepend(node("strong","",reading));
-      if (other.length) content.append(node("p","field","同一读音在其他义项或词形记录中也有收录"),...proofLines(other));
+      if (trigger) content.replaceChildren(...proofLines(proofs));
+      else {
+        // Primary source links are collected once at the bottom of the card.
+        const line=node("p","reading-basis");
+        const concise=proofs.filter(p=>p.kind==="words" || p.kind==="list" ||
+          (p.kind==="net" && p.scoped && [...word].length===reading.split(" ").length) ||
+          (p.kind==="wiki" && p.scoped && p.block.readings.every(x=>x.original===x.value)));
+        line.append(node("strong","",reading));
+        if (concise.length) line.append(node("span","",proofLabels(concise)));
+        content.replaceChildren(line);
+        for (const p of proofs) if (!concise.includes(p)) content.append(node("p","",p.detail));
+      }
+      if (other.length) content.append(node("p","","其他义项或词形也收录了这个读音"),...proofLines(other));
       content.append(audioCredit);
     }};
   }
@@ -1147,7 +1187,7 @@
       for (const [value,proofs] of r.main) {
         if (!rows.has(value)) {rows.set(value,readingRow(card.word,value,message,{label:latin?"粤语读法":""}));changed=true;}
         const row=rows.get(value);row.update(proofs,r.other.get(value));bars.push(row.bar);
-        credits.push(row.content);
+        credits.push(proofRow("粤拼",row.content));
         for (const p of proofs) if (p.link) source(card,p.link);
       }
       if (changed || bars.some((bar,i)=>list.children[i]!==bar)) {
@@ -1166,17 +1206,19 @@
         if (remaining.length) extra.set(value,remaining);
       }
       if (extra.size) {
-        credits.push(node("p","field","其他义项或尚未对应到当前词义的读音"));
-        const status=audioStatus();
-        for (const [value,proofs] of extra) {
-          const row=readingRow(card.word,value,status,{insideDetails:true});row.update(proofs);credits.push(row.bar);
+        const alternatives=node("div","reading-alternates"),status=audioStatus();
+        if ([...extra.values()].flat().some(p=>p.kind!=="variant")) {
+          alternatives.append(node("p","","以下读音可能属于其他义项。"));
         }
-        credits.push(status);
+        for (const [value,proofs] of extra) {
+          const row=readingRow(card.word,value,status,{insideDetails:true});row.update(proofs);alternatives.append(row.bar);
+        }
+        alternatives.append(status);
+        credits.push(proofRow("异读",alternatives));
       }
-      if (r.main.size || extra.size) credits.push(node("p","meta","每个粤拼按钮按选定的音节和声调播放。"));
       if (playing && info.contains(playing.button)) stopAudio();
       info.replaceChildren(...credits);
-      if (r.note) info.prepend(node("p","meta",r.note));
+      if (r.note) info.prepend(proofRow("读音",r.note));
       reference(latin || !r.main.size);
       empty.textContent=r.main.size || latin?"":(extra.size?"当前义项暂无已核实的粤拼":"暂无词条来源的粤拼");
     };
@@ -1315,16 +1357,27 @@
     languageLine(false);
     if (cn) languageLine(true);
     const credit=node("p","meta",e.basis);
-    if (e.source) credit.append(" ",external(e.source));
+    // Dictionary links already appear in the card's shared source list.
+    if (e.source && (e.provider!=="words" || ![...card.sources.values()].some(pair=>pair[1]===e.source[1]))) {
+      credit.append(" ",external(e.source));
+    }
     if (e.translation) credit.append(" ",external(e.translation));
     if (e.translatedByModel) credit.append(" · 普通话译文由 DeepSeek 补充");
     if (e.note) credit.append(" · "+e.note);
     if (insideNotes) {area.append(credit);return;}
-    const entry=view.credit ||= node("div","");
+    const entry=view.credit ||= node("div","example-attribution");
     entry.replaceChildren(credit);
-    if (cn && e.provider!=="ai" && !e.translatedByModel && modelSession(card.request)) entry.append(comparisonTranslation(view));
-    if (card.exampleInfo) card.exampleInfo.append(entry);
-    else area.append(entry);
+    if (cn && e.provider!=="ai" && !e.translatedByModel && !replay && modelSession(card.request)) entry.append(comparisonTranslation(view));
+    if (!card.exampleInfo) {area.append(entry);return;}
+    card.exampleInfo.append(entry);
+    // Recompute after late translations or source replacements. Each example
+    // keeps its own attribution when it has a distinct link or control.
+    const seen=new Set();
+    for (const item of card.exampleInfo.children) {
+      if (item.querySelector("a,button")) {item.hidden=false;continue;}
+      item.hidden=seen.has(item.textContent);
+      seen.add(item.textContent);
+    }
   }
   function showExample(container,data,card,insideNotes=false) {
     (card.shownExamples ||= new Set()).add(data.text);
@@ -1373,9 +1426,8 @@
     return {notes,sentences};
   }
   function addDictionarySense(card,s,container,seen,query,details,pronunciation,readingUpdates) {
-    const {entry,def,idx}=s, pair=hkSource(entry,card.word);
+    const {entry,def}=s;
     const section=node("section","sense");
-    if (s.sameSpelling) section.append(node("p","meta","《粤典》同形词的义项"));
     const label=[...entry.poses,...entry.labels].join(" · ");
     const primary=node("p","");primary.append(node("span","field",label?label+"　":"释义　"),lines(def.yue));primary.lang="yue-Hant";
     section.append(primary);
@@ -1398,8 +1450,7 @@
         });
       }
     }
-    if (card.regionalReference && def.eng) details.append(node("p","meta","《粤典》英释　"+lines(def.eng)));
-    if (entry.variants.length>1) details.append(node("p","meta","《粤典》同条写法　"+entry.variants.map(v=>v.w).join("、")));
+    if (card.regionalReference && def.eng) details.append(proofRow("英释",lines(def.eng)));
     const {notes,sentences}=dictionaryExamples(card,s,query);
     const ex=sentences.find(e=>!seen.has(e.text)) || sentences[0];
     const unit=s.sameSpelling?null:exampleUnit(section,card,s);
@@ -1408,11 +1459,9 @@
       else showExample(section,ex,card,true);
       seen.add(ex.text);
     }
-    if (notes.length) details.append(node("p","collocation","词典搭配　"+[...new Set(notes)].slice(0,3).join("、")));
-    if (card.senses.size>1) {
-      const evidence=node("p","meta");evidence.append(external(["《粤典》· 第 "+(idx+1)+" 义",pair[1]]));details.append(evidence);
-    }
-    (s.sameSpelling?details:container).append(section);
+    if (notes.length) details.append(proofRow("词典搭配",[...new Set(notes)].slice(0,3).join("、")));
+    if (s.sameSpelling) details.append(proofRow("同形词",section));
+    else container.append(section);
     return unit;
   }
   let corpusSnapshot;
@@ -1465,44 +1514,47 @@
     const box=node("article","card"),head=node("div","card-head"),identity=node("div","identity");
     const line=node("div","wordline"),name=node("h3","",card.word);
     name.lang="yue-Hant";line.append(name);
-    const more=node("details","card-proof"),summary=node("summary","","查看依据");
+    const more=node("details","card-proof"),summary=node("summary","","依据");
+    summary.setAttribute("aria-label","查看「"+card.word+"」的依据");
     const details=node("div","card-notes"),readingInfo=node("div","reading-credit");
     const exampleInfo=card.exampleInfo=node("div","example-credit");
     more.append(summary,details);
-    const a=card.ai,guide=card.guide;
+    const a=card.ai;
     if (a?.modelOnly) line.append(node("span","region","模型建议"));
     if (card.register) line.append(node("span","region",card.register));
-    if (card.also?.size) details.append(node("p","meta","同条写法　"+[...card.also].join("、")));
-    if (card.regions.size) details.append(node("p","meta","地区记录　"+[...card.regions].join("、")));
-    if (card.routes?.size) details.append(node("p","meta","检索途径　"+[...card.routes].join("、")));
+    const spellings=new Set(card.also),sourceSenses=new Map();
+    for (const {entry,idx} of card.senses.values()) {
+      for (const v of entry.variants) spellings.add(v.w);
+      const [title,url]=hkSource(entry,card.word);
+      if (!sourceSenses.has(url)) sourceSenses.set(url,new Map());
+      const entries=sourceSenses.get(url);
+      if (!entries.has(title)) entries.set(title,[]);
+      entries.get(title).push(idx+1);
+    }
+    spellings.delete(card.word);
+    if (spellings.size) details.append(proofRow("其他写法",[...spellings].join("、")));
+    if (card.regions.size) details.append(proofRow("地区",[...card.regions].join("、")));
+    if (card.routes?.size) details.append(proofRow("检索",[...card.routes].join("、")));
     const pronunciation=readingFor(card),readingBox=node("div","pronunciation");
     const readingUpdates=[pronunciationView(card,readingBox,readingInfo)];
     identity.append(line,readingBox);
     head.append(identity,frequencyMeters(card));
     box.append(head);
-    if (card.support?.basis && !card.expanded) details.append(node("p","meta","词义依据　"+card.support.basis+"。"));
-    if (guide) details.append(node("p","meta","本站用法建议按本义项编写，区分香港日常口语和正式书面语。常用度是估计。"));
-    if (a) {
-      details.append(node("p","meta",a.assessment));
-      if (a.usage && guide && a.usage!==guide.usage) details.append(node("p","meta","模型补充　"+a.usage));
-      if (!guide) details.append(node("p","meta","常用度由 DeepSeek 按当前用法估计。"));
-    }
-    if (!guide) details.append(node("p","meta",rankingNote(card.ranking.best)));
-    if (card.fromIndex && !card.groups.size) {
-      const p=node("p","meta",card.indexOnly?"普通话对应来自机器辅助索引，请结合原释义判断。 ":"反查时参考了普通话索引。 ");
-      p.append(external(["普通话反查索引",mandarinIndexUrl]));details.append(p);
-    }
-    for (const pair of card.aliasRefs.values()) details.append(external(pair));
-    const glosses=new Map();
+    const best=card.ranking.best;
+    const indexOnly=card.indexOnly && !card.groups.size;
+    const basis=a?.modelOnly?a.assessment:(!card.expanded && card.support?.basis) ||
+      (indexOnly && "机器辅助匹配，请对照原释义。") || a?.assessment;
+    details.append(proofRow("词义",basis || rankingNote(best)));
+    if (basis && (best.conflict || best.fit==="no")) details.append(proofRow("注意",rankingNote(best)));
+    if (a?.spoken || a?.written) details.append(proofRow("常用度","由 DeepSeek 根据当前用法估计"));
+    const glosses=new Set();
     for (const g of card.groups.values()) {
       const meaning=groupMeaning(g);
-      if (!meaning) continue;
-      const label=g.net?"词网义项":g.entryLabel?"维基词典义项":"地区词表义项";
-      details.append(node("p","meta",label+"　"+meaning));
-      if (!glosses.has(meaning)) glosses.set(meaning,[]);
-      glosses.get(meaning).push(...(g.aliases || []));
+      if (!meaning || glosses.has(meaning)) continue;
+      glosses.add(meaning);
+      details.append(proofRow(g.net?"词网义项":g.entryLabel?"维基词典":"地区词表",meaning));
     }
-    const usage=guide?.usage || a?.usage || a?.meanings?.[0];
+    const usage=a?.usage || a?.meanings?.[0];
     if (usage) box.append(node("p","meaning-line",usage));
     const senses=node("div","definitions");
     const units=knownExamples(card,senses,query,details,pronunciation,readingUpdates,index);
@@ -1515,21 +1567,27 @@
       units.sort((x,y)=>compareMeanings(rankExampleUnit(x),rankExampleUnit(y)));
       const first=units[0],section=first.slot.parentElement;
       if (usage) {
-        details.append(node("p","field","原始释义"),section);
+        details.append(proofRow("原释义",section));
         box.append(first.slot,first.controls);
       } else box.append(section);
-      if (senses.childElementCount) details.append(node("p","field","其他义项"),senses);
+      if (senses.childElementCount) details.append(proofRow("其他义项",senses));
     }
     const primary=units[0];
     if (!primary.example) primary.slot.append(node("p","meta","正在查找例句…"));
-    const refs=node("p","sources");
+    const refs=node("div","sources"),sourceRow=proofRow("来源",refs);
+    details.append(proofRow("例句",exampleInfo),readingInfo,sourceRow);
     function updateReadings(r=readingFor(card)) {
       for (const update of readingUpdates) update(r);
-      const links=new Map([...card.sources.values()].map(pair=>[pair[1],pair]));
+      const links=new Map([...card.sources.values(),...card.aliasRefs.values()].map(pair=>[pair[1],pair]));
+      if (card.senses.size>1) for (const [url,entries] of sourceSenses) {
+        const label=Array.from(entries,([name,ids])=>name+" · 第 "+ids.join("、")+" 义").join("，");
+        links.set(url,[label,url]);
+      }
+      if (card.fromIndex && !links.has(mandarinIndexUrl)) links.set(mandarinIndexUrl,["普通话反查索引",mandarinIndexUrl]);
       refs.replaceChildren(...Array.from(links.values(),external));
+      sourceRow.hidden=!links.size;
     }
     updateReadings(pronunciation);
-    details.append(exampleInfo,readingInfo,refs);
     box.append(more);
     return {box,updateReadings,card,units,more};
   }
@@ -1755,7 +1813,9 @@
     byId("privacy").hidden=true;
     byId("toggleTheme").parentElement.classList.add("no-service");
   }
-  // The loopback demo can answer only its fixtures. Other searches stay dictionary-only.
+  // Recordings are local-only. Follow-up questions and new translations
+  // cannot be served by a replay, so do not offer those controls.
+  const replay=local?.dataset?.replay==="true";
   const demoQueries=local && local.dataset.examples?new Set(local.dataset.examples.split(",").map(decodeURIComponent)):null;
   const modelSession = request => !!service && (!demoQueries || demoQueries.has(request?.context || request?.query));
   const trimText = (s,n) => typeof s === "string" ? s.trim().slice(0,n) : "";
@@ -1786,7 +1846,12 @@
     byId("quotaLabel").textContent=next.preview?"示例预算":"预算";
     if(next.preview) {
       byId("quotaPolicy").textContent="点选搜索框下方的示例可体验完整流程。";
-      byId("privacy").textContent="本地演示 · AI 使用离线样例";
+      byId("privacy").textContent=replay?"本地预览 · AI 实测回放":"本地演示 · AI 使用离线样例";
+      if (replay) {
+        byId("previewNote").textContent="AI 辨析采用实测回放，词典实时检索。预览不扣费。";
+        byId("keyStatus").textContent="本地回放，不产生实际费用。";
+        byId("quotaLabel").textContent="实测回放";
+      }
     }
   }
   const apiErrors = {
@@ -1797,7 +1862,7 @@
     duplicate:"这次请求已处理，请刷新额度。",
     unavailable:"AI 服务暂不可用，仍可使用基础词典。",
     provider:"DeepSeek 暂未返回可用结果，保留词典结果。",
-    preview:"这个词暂未配置离线样例。",
+    preview:replay?"本次检索与记录不同，仅展示词典结果。":"这个词暂未配置离线样例。",
   };
   let requestNumber = 0;
   async function gatewayCall(task,material,signal) {
@@ -1893,21 +1958,18 @@
     const supplied=new Set(sent?.evidence.map(s=>s.id) || []);
     const ids=row.ids.filter(id=>supplied.has(id) &&
       (id.startsWith("d")?card.senses.has(id.slice(1)):card.groups.has(id.slice(1))));
-    if (card.guide && ids.length && !ids.includes("d"+card.guide.sense) && !ids.includes("g"+card.guide.sense)) return;
-    const modelOnly=!ids.length && !card.guide;
+    const modelOnly=!ids.length;
     // Missing or foreign IDs must not erase a dictionary sense already found.
     // An unverified suggestion is useful only when no supporting sense was available.
     if (modelOnly && (supplied.size || card.support?.ids.length)) return;
     if (modelOnly && !row.meaning && !row.usage) return;
-    if (!card.guide) {
-      // A reviewed word is not proof for all its dictionary meanings.
-      const selectedGroups=ids.filter(id=>id[0]==="g").map(id=>card.groups.get(id.slice(1)));
-      for(const [id,s] of card.senses) {
-        s.sameSpelling=!ids.includes("d"+id) && !selectedGroups.some(g=>confirmsSense(s.entry,s.idx,g));
-      }
-      for(const [id,g] of card.groups) if (!ids.includes("g"+id) &&
-        ![...card.senses.values()].some(s=>!s.sameSpelling && confirmsSense(s.entry,s.idx,g))) card.groups.delete(id);
+    // A reviewed word is not proof for all its dictionary meanings.
+    const selectedGroups=ids.filter(id=>id[0]==="g").map(id=>card.groups.get(id.slice(1)));
+    for(const [id,s] of card.senses) {
+      s.sameSpelling=!ids.includes("d"+id) && !selectedGroups.some(g=>confirmsSense(s.entry,s.idx,g));
     }
+    for(const [id,g] of card.groups) if (!ids.includes("g"+id) &&
+      ![...card.senses.values()].some(s=>!s.sameSpelling && confirmsSense(s.entry,s.idx,g))) card.groups.delete(id);
     const meanings=modelOnly?[row.meaning || row.usage || card.word]:[];
     const decision={...row,ids,meaningIds:modelOnly?["m0"]:[],byId:new Map(),primary:ids[0] || (modelOnly?"m0":undefined)};
     card.reviewed=true;
@@ -1962,7 +2024,7 @@
   }
   function offerSample(unit,state,id) {
     if (unit.example?.data.cn || unit.controls.childElementCount) return;
-    if (!modelSession(state.request)) {
+    if (replay || !modelSession(state.request)) {
       if (!unit.example) unit.slot.replaceChildren(node("p","meta","暂无可靠例句。"));
       return;
     }
@@ -1993,14 +2055,14 @@
     byId("question").value="";byId("chatStatus").textContent="";byId("askButton").disabled=false;
   }
   function updateChat(state) {
-    if (!modelSession(state.request) || state.signal.aborted) return;
+    if (replay || !modelSession(state.request) || state.signal.aborted) return;
     if (chatState?.ctl!==state.ctl) chatState={...state.request,ctl:state.ctl,history:[],usedExamples:new Set(),busy:false};
     chatState.cards = state.views.slice(0,8).map(view => {
       for (const text of view.card.shownExamples || []) chatState.usedExamples.add(text);
       const row=evidenceRow(view);
       const first=view.units?.[0]?.example?.data;
       return {word:row.word,meanings:row.evidence.map(e=>e.gloss).slice(0,2),reading:[...readingFor(view.card).main.keys()].slice(0,2),
-        example:row.example,source:first?exampleProviders[first.provider]:"",usage:view.card.guide?.usage || view.card.ai?.usage || ""};
+        example:row.example,source:first?exampleProviders[first.provider]:"",usage:view.card.ai?.usage || ""};
     });
     byId("chat").hidden=false;
   }
@@ -2124,71 +2186,12 @@
     }
     return {find,stats};
   }
-    // Local, sense-specific usage notes keep the common examples useful without a gateway.
-  // The value after the word is an edition-specific dictionary sense, never an inferred frequency.
-  const situations=new Map([
-    ["看",["看电影","看书","看医生","看管东西","探望朋友"]],
-    ["打",["打电话","打球","打人","打车","打字"]],
-    ["开",["开门","开车","开会","开玩笑"]],
-    ["吃",["吃饭","吃药","吃亏","吃醋"]],
-    ["走",["走路","离开","逃跑"]]
-  ]);
+    // A sourced spelling alias for the home mascot. Only this headword uses
+  // the supplementary reading; it is not a translation or a ranking rule.
   const sleepForms=new Set(["训觉觉猪","瞓觉觉猪"]);
-  const usageGuides={
-    "充电宝":[
-      ["尿袋","90587/0",5,2,"在香港跟朋友借充电宝，常说「尿袋」。","我的手机耗电很快，每次出门都得带充电宝。"],
-      ["充電寶","120056/0",4,4,"在店里询问或写商品名称时，可以直接用「充電寶」。","我今天出门忘了带充电宝。","我今日出門口唔記得帶充電寶。"],
-      ["奶媽","90588/0",2,1,"有人用「奶媽」来形容给手机充电的设备，单独说容易让人误会。","糟了！手机没电了，又忘带充电宝出门了！"]
-    ],
-    "看电影":[["睇戲","111399/0",5,3,"约人看电影时，直接说「睇戲」就可以。","我很少一个人去电影院看电影。"]],
-    "看书":[
-      ["睇書","114695/0",5,3,"自己读书、看小说都可以说「睇書」。","你喜欢看书吗？"],
-      ["閲讀","78306/0",3,5,"谈阅读习惯或写正式文字时常用。","阅读是人生的一大乐趣！"]
-    ],
-    "看医生":[
-      ["睇醫生","85703/0",5,3,"身体不舒服，去找医生诊治。","不舒服就去看医生吧。"],
-      ["睇病","85656/0",4,3,"说到去诊所看病，也可以用「睇病」。","我明早要去看病。","我聽朝要去睇病。"]
-    ],
-    "看管东西":[
-      ["睇住","85674/0",5,2,"请人暂时照看随身物品，可以说「幫我睇住」。","能帮我看一下这个包吗？","可唔可以幫我睇住個袋呀？"],
-      ["睇實","85668/0",4,2,"提醒对方盯紧一点，别让东西丢了。","要看好你的行李。","記住睇實你啲行李。"]
-    ],
-    "探望朋友":[
-      ["探","85585/0",5,3,"去看望某个人，用「探」加上要见的人。","我明天去看一位朋友。","我聽日去探個朋友。"],
-      ["探望","85598/0",4,5,"语气稍正式，可以用在探访病人的场合。","我们明天去医院探望他。","我哋聽日去醫院探望佢。"]
-    ],
-    "睡觉":[
-      ["瞓覺","13609/0",5,3,"平常说睡觉、该睡了，常用「瞓覺」。","夜深了，该睡觉了。"],
-      ["瞓","13610/0",5,2,"强调睡了多久、睡得怎样时，常直接说「瞓」。","我昨晚睡了十个小时，现在很有精神。"],
-      ["瞓覺覺豬","sample-sleep",3,1,"哄小朋友睡觉时，可以这样说。","晚了，快点睡觉啦，明天要早起上学。","夜喇，快啲瞓覺覺豬啦，聽日要早起返學。"]
-    ],
-    "休息":[
-      ["唞","62071/0",5,2,"走累了想歇一歇，可以说「唞吓」。","我走得很累，要歇一会儿。"],
-      ["休息","76545/0",5,5,"谈工作安排或请假时，常用「休息」。","你这星期上了七天班，什么时候才休息呀？"]
-    ]
-  };
-  const guidedAliases=new Map([["移动电源","充电宝"],["看管物品","看管东西"],["看望朋友","探望朋友"]]);
-  function guideFor(query) {
-    const k=key(query);
-    const rows=sleepForms.has(k)?usageGuides.睡觉.slice(-1):Object.hasOwn(usageGuides,guidedAliases.get(k)||k)?usageGuides[guidedAliases.get(k)||k]:[];
-    return rows.map(([word,sense,spoken,written,usage,cn,text],order)=>({word,sense,spoken,written,usage,cn,text,order}));
-  }
   function sleepGroup() {
-    return {key:"sample-sleep",gloss:"睡觉（儿语）",aliases:["睡觉","瞓覺覺豬","训觉觉猪"],
+    return {key:"sample-sleep",gloss:"睡觉（儿语）",aliases:["瞓覺覺豬","训觉觉猪"],
       by:{"瞓覺覺豬":[]},entryLabel:"维基词典 · 瞓覺覺豬",register:"儿语",url:"https://en.wiktionary.org/wiki/瞓覺覺豬#Chinese"};
-  }
-  function attachGuide(card,guide) {
-    if (!guide) return;
-    if (guide.sense==="sample-sleep") {
-      if (!card.groups.has(guide.sense)) return;
-      card.wikiReadings=[{form:card.word,label:"儿童用语",url:card.groups.get(guide.sense).url,
-        glosses:["睡觉"],readings:[{value:"fan3 gaau4 gaau1 zyu1",original:"fan3 gaau3-4 gaau3-1 zyu1"}]}];
-    } else {
-      // Bind each gloss to the specific dictionary entry, even on a homograph.
-      if (!card.senses.has(guide.sense)) return;
-      for (const [id,s] of card.senses) s.sameSpelling=id!==guide.sense;
-    }
-    card.guide=guide;
   }
   function planTerms(state) {
     const sets={mandarin:new Map(),cantonese:new Map()};
@@ -2200,36 +2203,34 @@
     }
     return {mandarin:[...sets.mandarin.values()],cantonese:[...sets.cantonese.values()]};
   }
-  // Translations are bound to the exact source sentence so a dictionary update
-  // cannot silently attach our translation to a different original.
-  const guideOriginals=new Map([
-    ["90587/0","我部電話啲電用得好快，出親街一定要帶尿袋。"],["90588/0","弊！電話冇電，又唔記得帶奶媽出街添！"],
-    ["111399/0","我好少一個人去戲院睇戲。"],["114695/0","你鍾唔鍾意睇書㗎？"],["78306/0","閲讀係人生一大樂趣！"],
-    ["85703/0","唔舒服就睇醫生啦。"],["13609/0","夜喇，好去瞓覺喇。"],["13610/0","我尋晚瞓咗十個鐘，而家好精神。"],
-    ["62071/0","我行到好攰，要抖下。"],["76545/0","你呢個星期返足七日工，幾時先休息呀？"]
-  ]);
-  function applyGuideExample(unit) {
-    const g=unit.card.guide;
-    if (!g) return;
-    if (g.text) {
-      setSlotExample(unit,{provider:"site",text:g.text,cn:g.cn,basis:"本站自拟例句及译文"});
-    } else if (unit.example && !unit.example.data.cn && unit.example.data.text===guideOriginals.get(g.sense)) {
-      setSlotExample(unit,{...unit.example.data,cn:g.cn,basis:unit.example.data.basis+"，本站补译"});
-    }
-  }
   function extraLookups(state) {
     const {mandarin,cantonese}=planTerms(state);
-    const groups=mandarin.flatMap(w=>lookup.get(key(w)) || []);
-    return {mandarin,cantonese,groups,
-      words:[...state.guides.map(g=>g.word),...mandarin,...cantonese,...(state.extra || [])]};
+    return {mandarin,groups:mandarin.flatMap(w=>lookup.get(key(w)) || []),
+      words:[...cantonese,...(state.extra || [])]};
   }
-  // Expansion is recall, never a dictionary's endorsement of the original query.
-  // Keep the original proof set and let the semantic review select actual sense IDs.
+
+  // Preserve the distinction between how we found a word and which senses
+  // qualify. A second route must never unlock all senses of a homograph.
+  function directRoutes(c) {
+    const routes=new Set(c.relatedVia);
+    if (c.support?.indexed.length) routes.add("普通话索引");
+    if (c.isHeadword) routes.add("原词直查");
+    for (const g of c.groups.values()) routes.add(g.net?"词网同义项":g.entryLabel || "地区词表");
+    if (c.lookupNames.size && !c.support?.indexed.length) routes.add("普通话别名");
+    return routes;
+  }
   function expandedCards(state) {
-    const {query,hk,reverse,reference,guides}=state,dict=hk.value;
+    const {hk,reverse,reference}=state,dict=hk.value;
     const {mandarin,cantonese}=planTerms(state);
     const cards=new Map(state.cards.map(c=>[key(c.word),c]));
-    function include(card,route,priority) {
+    for (const c of cards.values()) {
+      c.routes=directRoutes(c);
+      if (c.groups.has("sample-sleep")) {
+        c.wikiReadings=[{form:c.word,label:"儿童用语",url:c.groups.get("sample-sleep").url,
+          glosses:["睡觉"],readings:[{value:"fan3 gaau4 gaau1 zyu1",original:"fan3 gaau3-4 gaau3-1 zyu1"}]}];
+      }
+    }
+    function include(card,route,kind,word) {
       const k=key(card.word);
       if (!cards.has(k)) {
         card.expanded=true;
@@ -2238,66 +2239,95 @@
       }
       const c=cards.get(k);
       (c.routes ||= new Set()).add(route);
-      c.priority=Math.max(c.priority || 0,priority);
+      for (const sense of state.plan?.senses || []) {
+        if (sense[kind].some(term=>key(term)===key(word))) (c.contexts ||= new Set()).add(sense.label);
+      }
       return c;
+    }
+    // Regional tables can narrow a synonym search to a different English
+    // gloss. Keep the independent local match alongside the regional one.
+    if (state.groups.some(g=>!g.net && !g.entryLabel)) {
+      for (const base of assemble(state.query,state.aligned,dict,reverse)) {
+        const k=key(base.word),c=cards.get(k);
+        if (!c) {
+          base.routes=directRoutes(base);
+          cards.set(k,base);
+          continue;
+        }
+        for (const route of directRoutes(base)) c.routes.add(route);
+        for (const [id,s] of base.senses) if (!s.sameSpelling && !c.senses.has(id)) addSense(c,s.entry,s.idx);
+      }
     }
     for (const word of mandarin) {
       const found=assemble(word,lookup.get(key(word)) || [],dict,reverse);
-      for (const c of found.slice(0,5)) include(c,"普通话反查「"+word+"」",1);
+      for (const card of found) {
+        const c=include(card,"普通话反查「"+word+"」","mandarin",word);
+        for (const via of card.relatedVia) c.routes.add(via);
+      }
     }
-    const headwords=new Set([...cantonese,...(state.extra || [])].map(key));
-    for (const word of new Set([...guides.map(g=>g.word),...cantonese,...(state.extra || [])])) {
+    for (const word of new Set([...cantonese,...(state.extra || [])])) {
       const k=key(word),entries=dict?.byForm.get(k) || [];
       const existing=cards.get(k);
-      if (!entries.length && !existing && !headwords.has(k)) continue;
       const spelling=entries.flatMap(e=>e.variants).find(v=>key(v.w)===k)?.w || word;
-      const guided=guides.find(g=>key(g.word)===k);
-      const route=entries.length?"粤语词头「"+spelling+"」":"扩展词「"+word+"」";
-      const c=include(existing || candidate(new Map(),spelling),guided?"用法索引「"+query+"」":route,2);
-      if (guided && headwords.has(k)) c.routes.add(route);
+      const route=entries.length?"粤语词头「"+spelling+"」":"模型提议「"+word+"」";
+      const c=include(existing || candidate(new Map(),spelling),route,"cantonese",word);
       c.dictionaryEntries=entries;
-      // Never let an additional spelling match open a different meaning on an
-      // already grounded card (e.g. a medical sense of 尿袋).
-      if (!existing || guided) for (const entry of entries) for (const idx of entry.defs.keys()) {
-        if (!existing || guided.sense===entry.id+"/"+idx) addSense(c,entry,idx);
+      c.proposed=true;
+      if (!existing) {
+        for (const entry of entries) for (const idx of entry.defs.keys()) addSense(c,entry,idx);
+        c.polysemous=c.senses.size>1;setEvidence(c,reference);
       }
-      if (!existing) {c.polysemous=c.senses.size>1;setEvidence(c,reference);}
-    }
-    for (const g of guides) {
-      const card=cards.get(key(g.word));
-      if (card) attachGuide(card,g);
     }
     return [...cards.values()];
   }
   function compareIntent(a,b) {
-    return (a.guide?.order??100)-(b.guide?.order??100) ||
-      Number(!!b.reviewed)-Number(!!a.reviewed) || compareCards(a,b);
+    return Number(!!b.reviewed)-Number(!!a.reviewed) || compareCards(a,b);
   }
   function reviewCards(state,all) {
-    const direct=all.filter(c=>!c.expanded || c.guide).sort(compareIntent);
-    const both=all.filter(c=>c.routes?.size>=2);
-    const targets=all.filter(c=>c.priority===2);
-    // Preserve strong literal hits, both expansion routes and common spellings
-    // when there are more candidates than can be sent to a single review.
-    const ordered=[...direct.filter(c=>c.guide),...direct.slice(0,3),...both.slice(0,2),...targets,...both,...all];
-    return [...new Set(ordered)].filter(c=>c.word.length<=48).slice(0,8);
+    const valid=all.filter(c=>c.word.length<=48);
+    const byWord=new Map(valid.map(c=>[key(c.word),c]));
+    const selected=new Set();
+    // Cover a different collocation for each meaning before spending the
+    // remaining review slots on literal matches or additional suggestions.
+    for (const s of state.plan?.senses || []) {
+      const matches=s.cantonese.map(w=>byWord.get(key(w))).filter(Boolean);
+      const pick=matches.find(c=>!selected.has(c) && c.word.length>1 && c.senses.size) ||
+        matches.find(c=>!selected.has(c)) ||
+        valid.find(c=>c.contexts?.has(s.label) && !selected.has(c));
+      if (pick) selected.add(pick);
+    }
+    const direct=valid.filter(c=>!c.expanded);
+    const both=valid.filter(c=>c.proposed && c.routes.size>1);
+    const specific=valid.filter(c=>c.contexts?.size && c.proposed && c.senses.size && c.word.length>1);
+    const ordered=[...selected,...direct.slice(0,3),...specific,...both,...valid.filter(c=>c.proposed),...valid];
+    return [...new Set(ordered)].slice(0,8);
   }
   function selectCards(state,all) {
     const selected=[],rest=[];
     for (const card of all.sort(compareIntent)) {
-      const wrong=card.rejected && !card.guide;
-      const reviewed=card.reviewed || card.guide;
-      const offTopic=state.guides.length && !reviewed;
-      if (wrong || (card.expanded && !reviewed) || offTopic || (state.hasReviewed && !reviewed)) rest.push(card);
+      if (card.rejected || (!card.reviewed && (card.expanded || state.hasReviewed))) rest.push(card);
       else selected.push(card);
     }
-    // Do not replace a usable local dictionary with an empty or partial model answer.
-    if (!selected.length && !state.hasReviewed) {
-      for (const c of rest) if (!c.expanded && !c.rejected) selected.push(c);
-    }
-    state.remaining=rest.filter(c=>!selected.includes(c) && !c.expanded && !c.rejected);
+    state.remaining=rest.filter(c=>!c.expanded && !c.rejected);
     state.excluded=rest.filter(c=>c.rejected).map(c=>c.word);
     state.cards=selected;
+  }
+
+  // Only information already visible in a lookup can enter the method page.
+  // Never forward example text, chat, visitor IDs, quota or raw API responses.
+  function traceFor(state) {
+    const frequency=["","极少用","较少用","偶尔用","较常用","很常用"];
+    return {query:state.root,context:state.context,senses:state.plan?.senses || [],
+      total:state.pool.length,reviewed:state.analysis?state.sent.size:0,excluded:state.excluded,
+      cards:state.cards.map(c=>{
+        const sources=[];
+        for (const [id,s] of c.senses) if (!s.sameSpelling) sources.push("《粤典》"+id);
+        for (const [id,g] of c.groups) sources.push(g.net?"词网 "+id:g.entryLabel || "维基词典地区词表");
+        return {word:c.word,reading:[...readingFor(c).main.keys()].join(" / "),
+          usage:c.ai?.usage || "",labels:[...c.contexts || []],paths:[...c.routes || []],
+          sources:[...new Set(sources)],frequency:frequency[c.ai?.spoken] || "",
+          verified:sources.length>0 && !c.ai?.modelOnly};
+      })};
   }
 
     const plans=new Map();
@@ -2305,10 +2335,8 @@
     const el=byId("contexts"),root=key(state.root);
     const selected=state.context && key(state.context);
     const fromAI=plans.get(root)?.senses || [];
-    const fixed=situations.get(root) || [];
     const choices=new Map();
-    if (fixed.length) for (const w of fixed) choices.set(key(w),w);
-    if (root!=="看" && fromAI.length>1) for (const s of fromAI) {
+    if (fromAI.length>1) for (const s of fromAI) {
       if (key(s.label)!==root && choices.size<6) choices.set(key(s.label),s.label);
     }
     if (selected && !choices.has(selected)) choices.set(selected,state.context);
@@ -2385,7 +2413,6 @@
       if (!unit.example || old.text===unit.example.data.text) setSlotExample(unit,old);
     }
     const first=unit===view.units[0];
-    if (first) applyGuideExample(unit);
     if (first && card.ai && unit.example) applyDraft(unit,card.ai);
     if (!unit.example) await state.sources.find(unit);
     if (state.signal.aborted || !view.box.isConnected) return;
@@ -2451,6 +2478,7 @@
         if (cards.length<=current.length) {
           state.showOther=true;
           cards.push(...state.remaining);state.remaining=[];
+          window.dispatchEvent(new CustomEvent("lookuptrace",{detail:traceFor(state)}));
         }
         state.visible=initial+4;
         draw(state);
@@ -2497,8 +2525,8 @@
     draw(state);
   }
   async function hydrate(state) {
-    const {groups,words}=extraLookups(state);
-    const snapshot=await loadDictionary(state.query,[...state.groups,...groups],state.reverse,state.signal,words);
+    const {groups,words,mandarin}=extraLookups(state);
+    const snapshot=await loadDictionary(state.query,[...state.groups,...groups],state.reverse,state.signal,words,mandarin);
     if (!state.signal.aborted) state.hk=snapshot;
   }
   function modelFailure(state,error) {
@@ -2507,7 +2535,7 @@
     const note=error.message || "用法辨析暂不可用。";
     state.report("ai","partial",note);
     const offline=error.code==="preview";
-    byId("aiNotice").textContent=offline?"":"保留词典结果。"+note;
+    byId("aiNotice").textContent=offline?(replay?note:""):"保留词典结果。"+note;
     byId("enhance").hidden=offline || error.code==="budget";
     byId("enhance").disabled=false;
     byId("enhanceLabel").textContent="重新辨析";
@@ -2541,7 +2569,7 @@
     state.report("ai","pending","正在核对词义与常用程度");
     const rows=reviewCards(state,state.pool).map(card=>{
       const row=evidenceRow({card,query:state.query},true);
-      if (card.guide?.text) row.example=card.guide.text;
+      if (card.contexts?.size) row.contexts=[...card.contexts];
       return row;
     });
     state.sent=new Map(rows.map(row=>[key(row.word),row]));
@@ -2580,6 +2608,7 @@
     byId("aiNotice").textContent="";
     for (const el of [heading,content,progress,status,byId("trace"),byId("folded"),byId("contexts")]) el.replaceChildren();
     byId("contexts").hidden=true;
+    window.dispatchEvent(new CustomEvent("lookuptrace",{detail:null}));
     if (!root) {active=null;return;}
     if ([root,context].some(s=>s.length>48 || /[|{}\[\]<>\u0000-\u001f]/.test(s))) {
       byId("results").hidden=true;
@@ -2607,10 +2636,9 @@
     if (signal.aborted) return;
     updateContexts(state);
     const name=key(query);
-    state.guides=guideFor(query);
     state.aligned=lookup.get(name) || [];
     state.groups=[...state.aligned];
-    if (name==="睡觉" || sleepForms.has(name)) state.groups.push(sleepGroup());
+    if (sleepForms.has(name)) state.groups.push(sleepGroup());
     const regionJob=regionFor(state);
     const index=await getMandarin();
     if (signal.aborted) return;
@@ -2636,6 +2664,7 @@
       } catch(error) {modelFailure(state,error);}
       if (!signal.aborted) assembleResults(state);
     } else if (!state.cards.length) draw(state);
+    if (!signal.aborted) window.dispatchEvent(new CustomEvent("lookuptrace",{detail:traceFor(state)}));
   }
   function run(query,options) {
     const job=search(query,options),state=active;

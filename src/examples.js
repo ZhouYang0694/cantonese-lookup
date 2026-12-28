@@ -131,16 +131,27 @@
     languageLine(false);
     if (cn) languageLine(true);
     const credit=node("p","meta",e.basis);
-    if (e.source) credit.append(" ",external(e.source));
+    // Dictionary links already appear in the card's shared source list.
+    if (e.source && (e.provider!=="words" || ![...card.sources.values()].some(pair=>pair[1]===e.source[1]))) {
+      credit.append(" ",external(e.source));
+    }
     if (e.translation) credit.append(" ",external(e.translation));
     if (e.translatedByModel) credit.append(" · 普通话译文由 DeepSeek 补充");
     if (e.note) credit.append(" · "+e.note);
     if (insideNotes) {area.append(credit);return;}
-    const entry=view.credit ||= node("div","");
+    const entry=view.credit ||= node("div","example-attribution");
     entry.replaceChildren(credit);
-    if (cn && e.provider!=="ai" && !e.translatedByModel && modelSession(card.request)) entry.append(comparisonTranslation(view));
-    if (card.exampleInfo) card.exampleInfo.append(entry);
-    else area.append(entry);
+    if (cn && e.provider!=="ai" && !e.translatedByModel && !replay && modelSession(card.request)) entry.append(comparisonTranslation(view));
+    if (!card.exampleInfo) {area.append(entry);return;}
+    card.exampleInfo.append(entry);
+    // Recompute after late translations or source replacements. Each example
+    // keeps its own attribution when it has a distinct link or control.
+    const seen=new Set();
+    for (const item of card.exampleInfo.children) {
+      if (item.querySelector("a,button")) {item.hidden=false;continue;}
+      item.hidden=seen.has(item.textContent);
+      seen.add(item.textContent);
+    }
   }
   function showExample(container,data,card,insideNotes=false) {
     (card.shownExamples ||= new Set()).add(data.text);

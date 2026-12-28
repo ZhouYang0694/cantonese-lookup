@@ -16,11 +16,8 @@
 <body>
 <header class="masthead shell">
   <a class="glass-surface brand" href="https://zhouyang0694.github.io/portfolio/" aria-label="返回周旸的作品集" title="返回作品集"><span class="brand-mark"></span></a>
-  <nav aria-label="词典导航" class="glass-surface segmented">
-    <span class="glass-slider" aria-hidden="true"></span>
-    <a href="./" id="lookupTab" aria-current="page">查词</a>
-    <a href="#method" id="methodTab">查询原理</a>
-  </nav>
+  <a href="#method" class="method-link" id="methodLink">查询原理</a>
+  <a href="./" class="method-link" id="backToQuery" hidden><span aria-hidden="true">←</span> 返回查词</a>
   <div class="glass-surface tools">
     <details id="aiSettings" class="settings">
       <summary id="aiSummary" aria-label="今日 DeepSeek 预算" title="今日 DeepSeek 预算"><img src="./assets/deepseek.svg" width="19" height="19" alt=""><span id="quotaLabel">预算</span></summary>
@@ -55,9 +52,7 @@
     <span>试试看</span>
     <a data-word href="?q=充电宝">充电宝</a>
     <a data-word href="?q=看">看</a>
-    <a data-word href="?q=看电影">看电影</a>
-    <a data-word href="?q=休息">休息</a>
-    <a data-word href="?q=睡觉">睡觉</a>
+    <a data-word href="?q=红萝卜">红萝卜</a>
     <span class="privacy" id="privacy">主动查词时由 DeepSeek 辨析</span>
   </nav>
   <noscript>查词和播放需要启用 JavaScript。</noscript>
@@ -130,7 +125,7 @@
   <section id="credits" hidden>
     <h2>数据来源与使用说明</h2>
     <p id="inventory">《粤典》发布版与普通话索引按需载入，维基词典和 Tatoeba 在查词时联网核对。</p>
-    <p>用法和常用度来自本站用法建议或模型估计。展开词卡下方的「查看依据」，可核对当前义项、粤拼和例句来源。</p>
+    <p>模型给出的用法和常用度仅供参考。展开词卡下方的依据，可核对当前义项、粤拼和例句来源。</p>
 <p>同一读音合并展示，词卡的依据里可查看其他义项或尚待核对的读音。地区词表和维基词典的粤拼在搜索时联网查询。<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hans" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></p>
 <p>粤语估读按所选粤拼和声调拼接香港人录制的音节。录音经过留白裁切、音量调整、保调变速和压缩。缺少真人录音的音节优先使用预制合成音，自动注音和实际连读仍需结合语境。录音来源为「粵音資料集叢」，采用 <a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hans" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>。<a href="https://github.com/jyutnet/jyutnet-cantonese-syllables" target="_blank" rel="noopener noreferrer">原始录音与项目说明</a></p>
 <p>英文采用英式参考音。Cori 神经语音以 Cori Samuel 的有声书录音训练，在本机按显示音标合成。英文词库未收录的拼写会用英文字母名作为参考。混写词按原顺序播放粤语和英语。<a href="https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_GB/cori/medium/MODEL_CARD" target="_blank" rel="noopener noreferrer">Piper Cori 模型说明</a> · <a href="https://www.openslr.org/109/" target="_blank" rel="noopener noreferrer">NVIDIA Hi-Fi TTS 训练语料（CC BY 4.0）</a></p>

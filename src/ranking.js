@@ -7,6 +7,7 @@
   }
   function sourceStrength(card,id) {
     const support=card.support;
+    if (!card.expanded && card.redirects?.has(id)) return 87;
     if (support?.ids.includes(id)) return id.startsWith("g") && card.groups.get(id.slice(1))?.net?90:86;
     return support?.indexed.includes(id)?40:0;
   }
@@ -57,10 +58,13 @@
       const applies=accepted && (chosen || (!selected.size && main && (id==="word" || id.startsWith("m"))));
       const detail=accepted?related.map(k=>decision.byId.get(k)).find(Boolean):null;
       const fit=applies?decision.fit:accepted?null:decision?.fit;
-      const spoken=detail?.spoken || (main?card.ai?.spoken:null) || null;
-      const written=detail?.written || (main?card.ai?.written:null) || null;
-      const scope=applies?(detail?.scope || (main?decision.scope:"general")):"general";
-      const usage=applies?(detail?.usage || (main?decision.usage:"")):"";
+      // A single usage assessment applies to every corroborating ID
+      // selected for the same reading, not to an unrelated homograph.
+      const assessed=main || (applies && !decision.byId.size);
+      const spoken=detail?.spoken || (assessed?card.ai?.spoken:null) || null;
+      const written=detail?.written || (assessed?card.ai?.written:null) || null;
+      const scope=applies?(detail?.scope || (assessed?decision.scope:"general")):"general";
+      const usage=applies?(detail?.usage || (assessed?decision.usage:"")):"";
       const profile=scoreMeaning({source,fit,linked,spoken,written,scope,usage,conflict:fit==="no" && !!decision?.difference});
       byId.set(id,profile);
     }

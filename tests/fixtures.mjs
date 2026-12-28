@@ -1,9 +1,13 @@
-// Offline model fixtures for the loopback preview only. Nothing here ships to Pages.
+// Synthetic model responses for offline tests only. Never used by the public site or demo.
 const scenes={
   "充电宝":["外出给手机充电",["移动电源","便携式电源"],[
     ["尿袋","90587/0",5,2,"和朋友借充电宝时，香港口语常说「尿袋」。"],
     ["充電寶","120056/0",4,4,"可以直接用于商品名称。"],
     ["奶媽","90588/0",2,1,"有这个俗称，单说容易发生歧义。"]]],
+  "红萝卜":["做菜用的胡萝卜",["胡萝卜"],[
+    ["紅蘿蔔","75968/0",5,4,"买菜时可说「紅蘿蔔」。"],
+    ["甘筍","72514/0",4,4,"食谱里也常见「甘筍」。"],
+    ["胡蘿蔔","2946/0",3,5,"书面也用「胡蘿蔔」。"]]],
   "看电影":["观赏电影",["看电影","观影"],[["睇戲","111399/0",5,3,"说到去电影院，通常指看电影。"]]],
   "看书":["阅读书籍",["读书","阅读"],[["睇書","114695/0",5,3,"这里指阅读，不要求出声。"],["閲讀","78306/0",3,5,"正式文字中常用。"]]],
   "看医生":["生病了找医生诊治",["就医","看病"],[["睇醫生","85703/0",5,3,"指去见医生。"],["睇病","85656/0",4,3,"到诊所看病。"]]],
@@ -30,6 +34,9 @@ const aliases=new Map([
 ]);
 export const demoQueries=[...Object.keys(scenes),...Object.keys(alternatives),...aliases.keys()];
 const examples={
+  "紅蘿蔔":["我想買兩條紅蘿蔔煲湯。","我想买两根胡萝卜煲汤。"],
+  "甘筍":["幫我切啲甘筍。","帮我切些胡萝卜。"],
+  "胡蘿蔔":["你食唔食胡蘿蔔？","你吃不吃胡萝卜？"],
   "下雨":["天文台預測聽日會下雨。","天文台预测明天会下雨。"],
   "飲水":["記住要飲水呀。","记得喝水啊。"],
   "花":["我買咗一束花送畀佢。","我买了一束花送给他。"],
@@ -51,6 +58,8 @@ const examples={
   "冇電":["我部電話冇電喇。","我手机没电了。"]
 };
 const translations=[
+  ["白蘿蔔可能貴過啲紅蘿蔔","白萝卜可能比胡萝卜贵。"],
+  ["青紅蘿蔔豬骨湯","青萝卜胡萝卜猪骨汤"],["有啲人好唔鍾意食","有些人非常不喜欢吃胡萝卜。"],
   ["我哋成日一齊睇波。","我们经常一起看球。"],["使錢容易賺錢難。","花钱容易挣钱难。"],
   ["係女仔都鍾意花㗎啦。","女孩子都喜欢花。"],["夜喇，快啲瞓覺覺豬啦，聽日要早起返學。","晚了，快点睡觉啦，明天要早起上学。"],
   ["出親街","我的手机耗电很快，每次出门都得带充电宝。"],["電話冇電，又唔記得","糟了！手机没电了，又忘带充电宝出门了！"],
@@ -67,7 +76,7 @@ export async function demoAnswer(task,input) {
   const valid=options.filter(key=>Object.hasOwn(scenes,key));
   if (!valid.length) return simulated(null,0,0);
   const translate=text=>translations.find(([part])=>text?.includes(part))?.[1] || Object.values(examples).find(([yue])=>text===yue)?.[1] || "";
-  const candidates=name==="看"?[["睇","85655/0",5,3,"最常用的观看义。"],["探","85585/0",5,3,"探望某个人。"]]:
+  const candidates=name==="看"?[["睇","85655/0",5,3,"最常用的观看义。"],...valid.map(label=>scenes[label][2][0])]:
     valid.flatMap(label=>scenes[label][2]);
   if (task==="expand") return simulated({senses:valid.map(label=>{
     const [meaning,mandarin,rows]=scenes[label];

@@ -11,7 +11,7 @@ python3 -B scripts/build.py
 node scripts/preview.mjs --demo
 ```
 
-[预览首页](http://127.0.0.1:8470/)只监听 `127.0.0.1`，可用环境变量 `PORT` 调整端口。示例版用内存 SQLite 执行同一份表结构和限额逻辑。模型响应由 `scripts/fixtures.mjs` 提供，可用「充电宝」「看」「花」「睡觉」等测试。没有离线模型样例的查询仍可查词。预览重启会重置额度。离线样例仅针对 AI，维基词典和 Tatoeba 仍按需联网。
+[预览首页](http://127.0.0.1:8470/)只监听 `127.0.0.1`，可用环境变量 `PORT` 调整端口。没有实测记录时只查词典。可在本机放置已脱敏的 `local/replay.jsonl`，每行一条真实请求和答复，仅包含 `task`（expand 或 analyze）、`material`、`draft` 与 `usage`。不要保存密钥、请求头、用户标识或私人查询。记录不随仓库发布，服务端也不自动记录。只有检索资料逐项吻合才会回放，找不到对应记录时保留词典结果。预览使用内存 SQLite 模拟额度，重启后清空。公开词库按需联网。合成数据仅在浏览器回归测试显式使用 `--fixtures` 时提供。
 
 只有需要真实联调且同意产生费用时，才在本机安全地设置进程环境变量 `DEEPSEEK_API_KEY`，改用 `node scripts/preview.mjs --live`。两个模式互斥。密钥只传给服务端进程。请勿把密钥写入命令行历史、静态目录或仓库。
 
@@ -55,8 +55,8 @@ node scripts/preview.mjs --demo
 | 路径 | material | 最大输出 token |
 | --- | --- | ---: |
 | `/api/quota` | 空对象 | 0 |
-| `/api/expand` | `query` 与可选的 `context`，返回最多 5 个语境，选定语境只返回 1 个。两种语言的检索词总数至多 18。 | 900 |
-| `/api/analyze` | `query` 和至多 8 个候选的字形、义项、地区、例句与缺音标记。最多增加 2 个建议词。 | 3200 |
+| `/api/expand` | `query` 与可选的 `context`，返回最多 5 个语境，选定语境只返回 1 个。两种语言的检索词总数至多 18，给后面的语境留出取词名额。 | 900 |
+| `/api/analyze` | `query` 和至多 8 个候选的字形、义项、地区、例句与缺音标记。候选可携带至多 5 条检索语境 `contexts`，每条不超过 18 个字符。最多增加 2 个建议词。 | 3200 |
 | `/api/example` | `query`、`word`、`meaning`、`sourceText`，最后一项为空时才创作新例句 | 650 |
 | `/api/chat` | `query`、`question`、至多 8 个结果、最近 4 轮和去重信息 | 1800 |
 

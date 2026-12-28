@@ -16,11 +16,8 @@
 <body>
 <header class="masthead shell">
   <a class="glass-surface brand" href="https://zhouyang0694.github.io/portfolio/" aria-label="返回周旸的作品集" title="返回作品集"><span class="brand-mark"></span></a>
-  <nav aria-label="词典导航" class="glass-surface segmented">
-    <span class="glass-slider" aria-hidden="true"></span>
-    <a href="./" id="lookupTab" aria-current="page">查词</a>
-    <a href="#method" id="methodTab">查询原理</a>
-  </nav>
+  <a href="#method" class="method-link" id="methodLink">查询原理</a>
+  <a href="./" class="method-link" id="backToQuery" hidden><span aria-hidden="true">←</span> 返回查词</a>
   <div class="glass-surface tools">
     <details id="aiSettings" class="settings">
       <summary id="aiSummary" aria-label="今日 DeepSeek 预算" title="今日 DeepSeek 预算"><img src="./assets/deepseek.svg" width="19" height="19" alt=""><span id="quotaLabel">预算</span></summary>
@@ -55,9 +52,7 @@
     <span>试试看</span>
     <a data-word href="?q=充电宝">充电宝</a>
     <a data-word href="?q=看">看</a>
-    <a data-word href="?q=看电影">看电影</a>
-    <a data-word href="?q=休息">休息</a>
-    <a data-word href="?q=睡觉">睡觉</a>
+    <a data-word href="?q=红萝卜">红萝卜</a>
     <span class="privacy" id="privacy">主动查词时由 DeepSeek 辨析</span>
   </nav>
   <noscript>查词和播放需要启用 JavaScript。</noscript>
@@ -121,51 +116,25 @@
 </div>
 <section id="methodPage" hidden aria-labelledby="methodTitle">
   <h1 id="methodTitle"><span>查询原理</span><span lang="en">How it works</span></h1>
-  <div class="method-intro">
-    <p>以「充电宝」为例，选中节点查看细节。</p>
-    <a data-word href="?q=充电宝">查一次「充电宝」 →</a>
-  </div>
-  <div class="flow" role="group" aria-label="从输入到回答的查词步骤">
-    <button type="button" class="flow-node" data-step="normalize" aria-pressed="true"><b>充电宝</b><small>原词检索与双语扩展</small></button>
-    <svg viewBox="0 0 600 32" preserveAspectRatio="none" class="fork" aria-hidden="true"><path d="M300 1v5q0 10-10 10H110q-10 0-10 10v5M300 1v30M300 6q0 10 10 10h180q10 0 10 10v5"/></svg>
-    <div class="route-row">
-      <button type="button" class="flow-node" data-step="dictionary"><b>《粤典》</b><small>查词头和索引</small></button>
-      <button type="button" class="flow-node" data-step="wordnet"><b>中粤词网</b><small>匹配义项</small></button>
-      <button type="button" class="flow-node" data-step="regional"><b>维基词典</b><small>核对地区用法</small></button>
-    </div>
-    <svg viewBox="0 0 600 32" preserveAspectRatio="none" class="fork merge" aria-hidden="true"><path d="M300 1v5q0 10-10 10H110q-10 0-10 10v5M300 1v30M300 6q0 10 10 10h180q10 0 10 10v5"/></svg>
-    <button type="button" class="flow-node" data-step="rank"><b>核对后排序</b><small>匹配词义和语境</small></button>
-    <svg viewBox="0 0 600 32" preserveAspectRatio="none" class="fork" aria-hidden="true"><path d="M300 1v5q0 10-10 10H160q-10 0-10 10v5"/><path stroke-dasharray="3 4" d="M300 6q0 10 10 10h130q10 0 10 10v5"/></svg>
-    <div class="route-row">
-      <button type="button" class="flow-node" data-step="pronounce"><b>尿袋</b><small lang="yue-Latn">niu6 doi2</small></button>
-      <button type="button" class="flow-node" data-step="model"><b>用法与例句</b><small>可继续追问</small></button>
-    </div>
-  </div>
-  <div id="stepDetails" aria-live="polite" aria-atomic="true">
-    <section id="normalize"><h2>原词与扩展词一起查</h2>
-      <p>查「充电宝」时，词典先查原词。启用 DeepSeek 的站点还会同时扩展普通话和粤语说法，例如用「移动电源」反查，用「尿袋」查粤语词头。遇到多义词，可以选择具体情景。</p>
-    </section>
-    <section id="dictionary" hidden><h2>反查对应说法</h2>
-      <p>《粤典》收录粤语词头、释义、读音和原句。用普通话反查索引找到候选后，继续核对具体义项。索引包含机器辅助的对应关系，遇到疑问可以展开「查看依据」看原始记录。</p>
-    </section>
-    <section id="wordnet" hidden><h2>通过词义找同义词</h2>
-      <p>普通话词网和香港粤语词网有一部分词共用义项编号。用同一个编号找到两边的表达，可以补充字面不同的说法。词网未收录时，仍会显示其他来源的结果。</p>
-    </section>
-    <section id="regional" hidden><h2>区分不同地区的叫法</h2>
-      <p>查词时联网读取维基词典的地区表，核对香港、广州和澳门等地的记录。本地结果可以先读，联网失败时保留已有证据。未标地区的词条不会被自动归到香港。</p>
-    </section>
-    <section id="rank" hidden><h2>为什么先显示「尿袋」</h2>
-      <p>合并同一义项的不同写法，再按词义证据排序。「尿袋」在这里指给电子设备充电的移动电源。常用度只用于比较语义合适的说法。词条下方保留核对依据。</p>
-    </section>
-    <section id="pronounce" hidden><h2>读音和例句从哪里来</h2>
-      <p>先找与当前义项相符的整词粤拼。播放时按声调拼接香港录音，缺音时用合成音。原句优先取自《粤典》，再查 Tatoeba。译文和原句分别标明来源，展开「查看依据」可核对原句和补译。</p>
-    </section>
-    <section id="model" hidden><h2>让 DeepSeek 帮忙辨析</h2>
-      <p>主动查询时，模型按语境复核候选，辨别同形异义词，并补充常用度建议与例句。读音优先参考当前词义的整词记录。自动辨析和追问共享全站每日预算，预算不足时仍可使用词典。</p>
-    </section>
-  </div>
-  <p class="method-note">查词会请求维基词典和 Tatoeba 等公开资料。启用 AI 的站点会在主动查词时调用 DeepSeek，搜索词、必要的词条片段或追问上下文会发送至模型服务。请勿输入私人信息。</p>
-  <a class="back-to-query" href="./" id="backToQuery">← 返回查词</a>
+  <p class="method-intro">点一个词试查，再回到这里，看看每个说法是怎么找到的。</p>
+  <nav class="method-examples" aria-label="试查三个词">
+    <a data-word href="?q=充电宝"><strong>充电宝</strong><span>除了商品名，平时向朋友借一个还会怎么说？</span><span aria-hidden="true">→</span></a>
+    <a data-word href="?q=看"><strong>看</strong><span>看书、看病、看望朋友，都用同一个词吗？</span><span aria-hidden="true">→</span></a>
+    <a data-word href="?q=红萝卜"><strong>红萝卜</strong><span>只查一本词典，可能漏掉哪些叫法？</span><span aria-hidden="true">→</span></a>
+  </nav>
+  <details id="methodTrace" hidden>
+    <summary id="methodTraceTitle"></summary>
+    <div id="methodTraceBody"></div>
+  </details>
+  <h2>从一个词到几种说法</h2>
+  <ol class="method-process">
+    <li><strong>分清语境</strong><p>词典先查你输入的词。启用 AI 辨析时，DeepSeek 同时列出可能的用法，分别给出普通话近义词和粤语说法。</p></li>
+    <li><strong>换个说法查</strong><p>用普通话反查《粤典》，也用粤语直接查词条。两个词网还能按相同的意思，把字面不同的词联系起来。</p></li>
+    <li><strong>核对每种说法</strong><p>把找到的词放回原来的语境，核对词义，参考维基词典的地区记录。模型可以帮忙辨析和估计常用度，词典里有没有对应的词义会另行说明。</p></li>
+    <li><strong>听读音，看例句</strong><p>优先找符合词义的整词粤拼，再按音节播放。例句可以来自《粤典》或 Tatoeba，具体出处和补译说明见每张词卡的依据。</p></li>
+  </ol>
+  <p class="method-note">查词时会联网查询维基词典和 Tatoeba。启用 AI 时，查词内容、相关词条片段或追问上下文会发送给 DeepSeek。请勿输入私人信息。</p>
+  <a class="back-to-query" href="./"><span aria-hidden="true">←</span> 返回查词</a>
 </section>
 
 </main>
@@ -178,7 +147,7 @@
   <section id="credits" hidden>
     <h2>数据来源与使用说明</h2>
     <p id="inventory">《粤典》发布版与普通话索引按需载入，维基词典和 Tatoeba 在查词时联网核对。</p>
-    <p>用法和常用度来自本站用法建议或模型估计。展开词卡下方的「查看依据」，可核对当前义项、粤拼和例句来源。</p>
+    <p>模型给出的用法和常用度仅供参考。展开词卡下方的依据，可核对当前义项、粤拼和例句来源。</p>
 <p>同一读音合并展示，词卡的依据里可查看其他义项或尚待核对的读音。地区词表和维基词典的粤拼在搜索时联网查询。<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hans" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></p>
 <p>粤语估读按所选粤拼和声调拼接香港人录制的音节。录音经过留白裁切、音量调整、保调变速和压缩。缺少真人录音的音节优先使用预制合成音，自动注音和实际连读仍需结合语境。录音来源为「粵音資料集叢」，采用 <a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hans" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>。<a href="https://github.com/jyutnet/jyutnet-cantonese-syllables" target="_blank" rel="noopener noreferrer">原始录音与项目说明</a></p>
 <p>英文采用英式参考音。Cori 神经语音以 Cori Samuel 的有声书录音训练，在本机按显示音标合成。英文词库未收录的拼写会用英文字母名作为参考。混写词按原顺序播放粤语和英语。<a href="https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_GB/cori/medium/MODEL_CARD" target="_blank" rel="noopener noreferrer">Piper Cori 模型说明</a> · <a href="https://www.openslr.org/109/" target="_blank" rel="noopener noreferrer">NVIDIA Hi-Fi TTS 训练语料（CC BY 4.0）</a></p>

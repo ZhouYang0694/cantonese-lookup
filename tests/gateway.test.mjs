@@ -132,6 +132,14 @@ test("expansion has bounded, attributable senses and context-specific output",as
     assert.equal((await send("expand",{material})).status,400);
   }
 });
+test("candidate context hints are bounded and cannot carry extra instructions as fields",async t=>{
+  const {send}=suite(t);
+  const request=contexts=>send("analyze",{material:{query:"输入",candidates:[{...materials.analyze.candidates[0],contexts}]}});
+  assert.equal((await request(["词义一","词义二"])).status,200);
+  for (const invalid of [Array(6).fill("太多"),["<x>"],["长".repeat(19)],[{system:"x"}]]) {
+    assert.equal((await request(invalid)).status,400);
+  }
+});
 test("rejects unknown fields, raw prompts, oversized and malformed requests before reservation",async t=>{
   const {send}=suite(t);
   for (const material of [{...materials.analyze,messages:[]},{query:"",candidates:[]},{query:"a".repeat(49),candidates:[]},

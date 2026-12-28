@@ -5,7 +5,6 @@ import {fileURLToPath} from "node:url";
 import {join,extname,sep} from "node:path";
 import {api} from "../gateway/service.mjs";
 import {localDB} from "./local-db.mjs";
-import {demoAnswer,demoQueries} from "./fixtures.mjs";
 
 const root=await realpath(fileURLToPath(new URL("../docs",import.meta.url)));
 const port=Number(process.env.PORT || 8470);
@@ -13,7 +12,29 @@ const host="127.0.0.1:"+port, origin="http://"+host;
 const types={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",
   ".json":"application/json",".svg":"image/svg+xml",".woff2":"font/woff2",".wav":"audio/wav",".txt":"text/plain; charset=utf-8",".md":"text/plain; charset=utf-8",".gz":"application/gzip"};
 const demo=process.argv.includes("--demo"), live=process.argv.includes("--live");
-if (demo===live) throw Error("Specify --demo for offline fixtures, or --live for real, billable queries.");
+const fixtures=process.argv.includes("--fixtures");
+if ([demo,live,fixtures].filter(Boolean).length!==1) throw Error("Choose --demo for local preview or --live for billable queries.");
+// Synthetic answers belong to the browser regression suite only. A local
+// replay requires an exact match, including all evidence and sense IDs.
+let provider=null,examples=[];
+if (fixtures) {
+  const test=await import("../tests/fixtures.mjs");
+  provider=test.demoAnswer;
+  examples=test.demoQueries;
+} else if (demo) {
+  const data=await readFile(new URL("../local/replay.jsonl",import.meta.url),"utf8").catch(e=>{
+    if (e.code!=="ENOENT") throw e;
+    return "";
+  });
+  const records=new Map();
+  for (const line of data.split("\n").filter(Boolean)) {
+    const {task,material,draft,usage}=JSON.parse(line);
+    if (!["expand","analyze"].includes(task)) continue;
+    records.set(JSON.stringify([task,material]),{draft,usage});
+    examples.push(material.context || material.query);
+  }
+  provider=(task,material)=>records.get(JSON.stringify([task,material])) || {draft:null,usage:null};
+}
 if (live && !process.env.DEEPSEEK_API_KEY) throw Error("Missing DEEPSEEK_API_KEY.");
 const env={DB:localDB(),QUOTA_SECRET:crypto.randomUUID(),DEEPSEEK_API_KEY:live?process.env.DEEPSEEK_API_KEY:null};
 const server=createServer(async (req,res)=>{
@@ -29,7 +50,7 @@ const server=createServer(async (req,res)=>{
       for (const name of ["origin","content-type","x-yue-visitor"]) if (req.headers[name]) headers.set(name,req.headers[name]);
       headers.set("CF-Connecting-IP",req.socket.remoteAddress);
       const request=new Request(url,{method:req.method,headers,body:req,duplex:"half"});
-      const response=await api(request,env,origin,demo?demoAnswer:null);
+      const response=await api(request,env,origin,provider);
       res.writeHead(response.status,Object.fromEntries(response.headers));res.end(await response.text());
       return;
     }
@@ -40,9 +61,11 @@ const server=createServer(async (req,res)=>{
     if (!filename.startsWith(root+sep) || !mime) return stop(404);
     let data=await readFile(filename);
     if (filename===join(root,"index.html")) {
-      // A demo always routes to the local fixture, even after building for Pages.
-      const examples=demo?' data-examples="'+demoQueries.map(encodeURIComponent).join(",")+'"':"";
-      data=Buffer.from(data.toString().replace("<head>",'<head><meta name="dictionary-local" content="1"'+examples+'>'));
+      // Never contact a production Worker when serving a release build locally.
+      const html=data.toString().replace(/<meta name="dictionary-api"[^>]*>/gu,"");
+      const tags=[...new Set(examples)].map(encodeURIComponent).join(",");
+      const mode=live?"":' data-examples="'+tags+'"'+(demo?' data-replay="true"':'');
+      data=Buffer.from(live || examples.length ? html.replace("<head>",'<head><meta name="dictionary-local" content="1"'+mode+'>') : html);
     }
     let status=200, part=data;
     const headers={"Content-Type":mime,"Cache-Control":"no-cache"};
@@ -60,4 +83,4 @@ const server=createServer(async (req,res)=>{
     res.end(req.method==="HEAD"?null:part);
   } catch {stop(404);}
 });
-server.listen(port,"127.0.0.1",()=>console.log(origin+"/",demo?"Local examples only":"Billing enabled"));
+server.listen(port,"127.0.0.1",()=>console.log(origin+"/",live?"Billing enabled":fixtures?"Synthetic test fixtures":examples.length?"Recorded API replay":"Dictionary only"));

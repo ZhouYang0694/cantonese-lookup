@@ -3,10 +3,8 @@
     const el=byId("contexts"),root=key(state.root);
     const selected=state.context && key(state.context);
     const fromAI=plans.get(root)?.senses || [];
-    const fixed=situations.get(root) || [];
     const choices=new Map();
-    if (fixed.length) for (const w of fixed) choices.set(key(w),w);
-    if (root!=="看" && fromAI.length>1) for (const s of fromAI) {
+    if (fromAI.length>1) for (const s of fromAI) {
       if (key(s.label)!==root && choices.size<6) choices.set(key(s.label),s.label);
     }
     if (selected && !choices.has(selected)) choices.set(selected,state.context);
@@ -83,7 +81,6 @@
       if (!unit.example || old.text===unit.example.data.text) setSlotExample(unit,old);
     }
     const first=unit===view.units[0];
-    if (first) applyGuideExample(unit);
     if (first && card.ai && unit.example) applyDraft(unit,card.ai);
     if (!unit.example) await state.sources.find(unit);
     if (state.signal.aborted || !view.box.isConnected) return;
@@ -149,6 +146,7 @@
         if (cards.length<=current.length) {
           state.showOther=true;
           cards.push(...state.remaining);state.remaining=[];
+          window.dispatchEvent(new CustomEvent("lookuptrace",{detail:traceFor(state)}));
         }
         state.visible=initial+4;
         draw(state);
@@ -195,8 +193,8 @@
     draw(state);
   }
   async function hydrate(state) {
-    const {groups,words}=extraLookups(state);
-    const snapshot=await loadDictionary(state.query,[...state.groups,...groups],state.reverse,state.signal,words);
+    const {groups,words,mandarin}=extraLookups(state);
+    const snapshot=await loadDictionary(state.query,[...state.groups,...groups],state.reverse,state.signal,words,mandarin);
     if (!state.signal.aborted) state.hk=snapshot;
   }
   function modelFailure(state,error) {
@@ -205,7 +203,7 @@
     const note=error.message || "用法辨析暂不可用。";
     state.report("ai","partial",note);
     const offline=error.code==="preview";
-    byId("aiNotice").textContent=offline?"":"保留词典结果。"+note;
+    byId("aiNotice").textContent=offline?(replay?note:""):"保留词典结果。"+note;
     byId("enhance").hidden=offline || error.code==="budget";
     byId("enhance").disabled=false;
     byId("enhanceLabel").textContent="重新辨析";
@@ -239,7 +237,7 @@
     state.report("ai","pending","正在核对词义与常用程度");
     const rows=reviewCards(state,state.pool).map(card=>{
       const row=evidenceRow({card,query:state.query},true);
-      if (card.guide?.text) row.example=card.guide.text;
+      if (card.contexts?.size) row.contexts=[...card.contexts];
       return row;
     });
     state.sent=new Map(rows.map(row=>[key(row.word),row]));
@@ -278,6 +276,7 @@
     byId("aiNotice").textContent="";
     for (const el of [heading,content,progress,status,byId("trace"),byId("folded"),byId("contexts")]) el.replaceChildren();
     byId("contexts").hidden=true;
+    window.dispatchEvent(new CustomEvent("lookuptrace",{detail:null}));
     if (!root) {active=null;return;}
     if ([root,context].some(s=>s.length>48 || /[|{}\[\]<>\u0000-\u001f]/.test(s))) {
       byId("results").hidden=true;
@@ -305,10 +304,9 @@
     if (signal.aborted) return;
     updateContexts(state);
     const name=key(query);
-    state.guides=guideFor(query);
     state.aligned=lookup.get(name) || [];
     state.groups=[...state.aligned];
-    if (name==="睡觉" || sleepForms.has(name)) state.groups.push(sleepGroup());
+    if (sleepForms.has(name)) state.groups.push(sleepGroup());
     const regionJob=regionFor(state);
     const index=await getMandarin();
     if (signal.aborted) return;
@@ -334,6 +332,7 @@
       } catch(error) {modelFailure(state,error);}
       if (!signal.aborted) assembleResults(state);
     } else if (!state.cards.length) draw(state);
+    if (!signal.aborted) window.dispatchEvent(new CustomEvent("lookuptrace",{detail:traceFor(state)}));
   }
   function run(query,options) {
     const job=search(query,options),state=active;

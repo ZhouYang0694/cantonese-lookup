@@ -45,7 +45,7 @@ async function dictionary() {
   assert.ok(source.includes(hook));
   // Leave the production loader intact. Pin already verified blocks in memory
   // here so a larger comparison can run without repeatedly decoding the edition.
-  const script=source.replace(hook,hook+'window.testing={ensureCore,key,lookup,mandarinOnly,getMandarin,loadDictionary,indexEntries,assemble,readingFor,rankCandidate,orderReadings,readingStrength,applyDecision,evidenceRow,guideFor,guideOriginals,attachGuide,compareCards};')
+  const script=source.replace(hook,hook+'window.testing={ensureCore,key,lookup,mandarinOnly,getMandarin,loadDictionary,indexEntries,assemble,readingFor,rankCandidate,orderReadings,readingStrength,applyDecision,evidenceRow,queryEvidence,expandedCards,reviewCards,extraLookups,traceFor,selectCards,compareCards};')
     .replace("blockJobs.size > 16","blockJobs.size > "+info.count);
   await runInNewContext(file("data.js").toString()+"\n"+script,context);
   const d=page.testing;
@@ -98,29 +98,61 @@ test("pronunciation ranking favors whole words, aligned senses and independent s
   assert.ok(d.readingStrength(word,a,[{kind:"net",scoped:true}])>d.readingStrength(word,a,[{kind:"net"}]));
 });
 
-test("guide sense IDs and original examples remain valid for this dictionary edition",async()=>{
-  const d=await dictionary(),full=d.indexEntries(all),index=(await d.getMandarin()).value;
-  for(const q of ["充电宝","看电影","看书","看医生","看管东西","探望朋友","睡觉","休息"]) {
-    const guides=d.guideFor(q);
-    assert.ok(guides.length);
-    for(const guide of guides) {
-      if(guide.sense==="sample-sleep")continue;
-      const [id,idx]=guide.sense.split("/");
-      const record=all[id];
-      assert.ok(record.variants.some(v=>d.key(v.w)===d.key(guide.word)),guide.word);
-      assert.ok(record.defs[idx],guide.sense);
-      const card=d.assemble(guide.word,d.lookup.get(d.key(guide.word)) || [],full,index)
-        .find(c=>d.key(c.word)===d.key(guide.word));
-      assert.ok(card,guide.word);
-      const s=card.senses.get(guide.sense);
-      assert.ok(s,guide.sense);
-      d.attachGuide(card,guide);
-      assert.equal(card.guide,guide);
-      const row=d.evidenceRow({card,query:q},true);
-      assert.ok(row.evidence.some(e=>e.id==="d"+guide.sense));
-      if (!guide.text) assert.equal(row.example,d.guideOriginals.get(guide.sense),guide.word);
+test("a one-hop synonym survives regional lookup and a Mandarin expansion without a curated answer",async()=>{
+  const d=await dictionary(),reverse=(await d.getMandarin()).value;
+  const regional={key:"portable",aliases:[],gloss:"portable charger",by:{"尿袋":[],"奶媽":[]}};
+  for(const [query,groups,plan] of [
+    ["充电宝",[],null],["充电宝",[regional],null],
+    ["随身储电器",[],{senses:[{label:"补电",mandarin:["移动电源"],cantonese:[]}]}]
+  ]) {
+    const state={query,root:query,context:"",groups,aligned:[],plan,reverse,signal:new AbortController().signal};
+    const extra=d.extraLookups(state);
+    state.hk=await d.loadDictionary(query,[...groups,...extra.groups],reverse,state.signal,extra.words,extra.mandarin);
+    assert.equal(state.hk.mode,"snapshot");
+    state.reference=d.queryEvidence(query,groups,state.hk.value,reverse);
+    state.cards=d.assemble(query,groups,state.hk.value,reverse,state.reference);
+    state.pool=d.expandedCards(state);
+    const review=d.reviewCards(state,state.pool);
+    for (const [word,id] of [["尿袋","90587/0"],["奶媽","90588/0"]]) {
+      const card=review.find(c=>c.word===word);
+      assert.ok(card,query+" "+word);
+      assert.deepEqual(Array.from(card.senses).filter(([,s])=>!s.sameSpelling).map(([id])=>id),[id]);
+      assert.equal(card.ai,undefined);
+      if (word==="奶媽") assert.ok([...card.routes].some(r=>r.includes("近义词")));
     }
+    for (const card of state.pool) d.rankCandidate(card);
+    d.selectCards(state,state.pool.slice());
+    const trace=d.traceFor(state);
+    assert.equal(trace.reviewed,0);
+    assert.ok(trace.cards.every(c=>!c.frequency));
+    if (plan) assert.equal(trace.cards.length,0,"a new alias alone is not a verified translation");
+    else assert.ok(trace.cards.some(c=>c.sources.includes("《粤典》90588/0")));
   }
+});
+
+test("dictionary redirects and synonym glosses agree on a specific sense without a regional table",async()=>{
+  const d=await dictionary(), reverse=(await d.getMandarin()).value;
+  const query="吃饭", groups=d.lookup.get(d.key(query)) || [];
+  const hk=await d.loadDictionary(query,groups,reverse,new AbortController().signal);
+  const cards=d.assemble(query,groups,hk.value,reverse);
+  for(const c of cards) d.rankCandidate(c);
+  const first=cards.sort(d.compareCards)[0];
+  assert.equal(first.word,"食飯");
+  assert.deepEqual([...first.redirects],["d60513/0"]);
+  assert.ok(!first.senses.has("60514/0"),"the separate greeting is not an equivalent sense");
+});
+
+test("review reserves one slot per situation before filling the remaining eight-candidate budget",async()=>{
+  const d=await dictionary();
+  const senses=Array.from({length:5},(_,i)=>({label:"语境"+i,mandarin:[],cantonese:["共用","词"+i]}));
+  const direct=Array.from({length:20},(_,i)=>({word:"普通"+i}));
+  const distinct=senses.map(s=>({word:s.cantonese[1],expanded:true,proposed:true,senses:new Map([["id",{}]]),
+    contexts:new Set([s.label]),routes:new Set(["词头"])}));
+  const shared={word:"共用",senses:new Map(),routes:new Set(),proposed:true};
+  const selected=d.reviewCards({plan:{senses}},[...direct,shared,...distinct]);
+  assert.equal(selected.length,8);
+  assert.equal(new Set(selected).size,8);
+  for(const card of [...direct.slice(0,3),...distinct]) assert.ok(selected.includes(card),card.word);
 });
 
 test("model rows cannot replace established dictionary senses with fabricated identifiers",async()=>{

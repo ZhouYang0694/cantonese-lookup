@@ -2,18 +2,18 @@
 
 [简体中文](README.md) · **English**　｜　[Open the dictionary](https://zhouyang0694.github.io/cantonese-lookup/) · [Look up 充电宝](https://zhouyang0694.github.io/cantonese-lookup/?q=充电宝)
 
-How would you ask a friend for a power bank in Hong Kong? Look up the Mandarin term 充电宝, listen to 尿袋, and compare the three word cards for pronunciation, usage and examples. The interface is in Chinese.
+How would you ask a friend for a power bank in Hong Kong? Look up the Mandarin term 充电宝, listen to 尿袋, and compare the word cards for pronunciation, usage and examples. The interface is in Chinese.
 
-![A lookup for 充电宝 showing 尿袋 and two alternative expressions](.github/media/power-bank.png)
+![A lookup for 充电宝 showing 尿袋 and alternative expressions](.github/media/power-bank.png)
 
-The examples for 尿袋 and 奶媽 come from [Words.hk](https://words.hk/base/hoifong/). The site supplies the example for 充電寶 and all three Mandarin translations.
+The examples for 尿袋 and 奶媽 come from [Words.hk](https://words.hk/base/hoifong/). DeepSeek supplied the examples for 充電寶 and 隨叉 and the Mandarin translations in this screenshot.
 
 ## Using the dictionary
 
 - Play the home example, 瞓覺覺豬, to hear the two different tones of 覺. Searching for 训觉觉猪 also works.
-- Press `/` to focus the search field. Search for 看 and choose a more specific phrase such as 看电影. Share the URL to repeat a lookup. The link includes the original query (`q`) and the optional selected situation (`context`).
-- Each word has its own card. The first four appear immediately. Open **查看依据** for the original senses, alternative readings and example credits. Whole-word readings tied to the selected sense take precedence over inferred combinations. Duplicate exports of one source count once.
-- **检索过程** shows the sources consulted for the current query. **查询原理** explains the process through an interactive example. Switching between the two main views preserves the current lookup.
+- Press `/` to focus the search field. With AI enabled, search for 看 and choose a suggested situation, for example 看书. The options are generated at lookup time. Share the URL to repeat a lookup. The link includes the original query (`q`) and the optional selected situation (`context`).
+- Each word has its own card. The first four appear immediately. Open **依据** for the original senses, alternative readings and example credits. Whole-word readings tied to the selected sense take precedence over inferred combinations. Duplicate exports of one source count once.
+- **检索过程** shows the sources consulted for the current query. The **查询原理** link offers three searches about everyday names, collocations and gaps in individual dictionaries. Expand the latest lookup to inspect the retrieval paths and evidence for each result. Returning to the cards preserves the current lookup.
 - With a gateway, submitting a search or choosing a suggested term or situation starts automatic expansion and comparison. Shared links, reloads and history navigation start in dictionary mode. Choose **用 AI 辨析** to opt in from there. Follow-up questions keep the selected context.
 
 ## Sources and ranking
@@ -43,13 +43,13 @@ python3 -B scripts/build.py
 node scripts/preview.mjs --demo
 ```
 
-Visit the [local preview](http://127.0.0.1:8470/). The preview uses real quota logic and offline model fixtures for queries including 充电宝, 看, 花, 睡觉 and 休息. Other queries use the dictionary alone. Restarting clears the in-memory database. Dictionary sources may still be queried online.
+Visit the [local preview](http://127.0.0.1:8470/). The default is dictionary-only. With a local capture file, the server can replay previously recorded model results for identical requests. Missing or changed evidence cannot reuse an earlier analysis. Test fixtures are reserved for browser regressions. Dictionary sources may still be queried online.
 
 For a dictionary-only preview, serve the default build with `python3 -m http.server 8000 --bind 127.0.0.1 --directory docs`. A plain static build with no gateway hides the AI controls.
 
 ## Maintenance and tests
 
-The HTML templates and application logic live in `src/`. Query coordination, selective loading, sense guides and ranking are in `search.js`, `lexicon.js`, `intent.js` and `ranking.js`. Recheck the sense IDs and source examples in `intent.js` when updating the dictionary. The published `docs/` tree also holds the CSS, navigation, theme, speech engine and data files. Rebuild after changing source files or notices. Only a gateway-enabled release needs the `--api-origin` option. The [deployment guide](gateway/README.md) covers both the public and invitation builds.
+The HTML templates and application logic live in `src/`. Query coordination, selective loading, candidate merging, per-word traces and ranking are in `search.js`, `lexicon.js`, `intent.js` and `ranking.js`. Run the lexicon and browser suites when updating the dictionary. The published `docs/` tree also holds the CSS, navigation, theme, speech engine and data files. Rebuild after changing source files or notices. Only a gateway-enabled release needs the `--api-origin` option. The [deployment guide](gateway/README.md) covers both the public and invitation builds.
 
 `scripts/prepare_words.py` reconciles a new edition and updates its directory. `scripts/lookup_assets.py` regenerates the grouped entries, directory and home audio from the bundled resources. Routine interface changes do not require either script.
 

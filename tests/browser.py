@@ -19,11 +19,11 @@ def preview():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    server = subprocess.Popen(["node", "scripts/preview.mjs", "--demo"], cwd=ROOT,
+    server = subprocess.Popen(["node", "scripts/preview.mjs", "--fixtures"], cwd=ROOT,
                               env={**os.environ, "PORT": str(port)}, stdout=subprocess.PIPE, text=True)
     try:
         url = f"http://127.0.0.1:{port}/"
-        assert server.stdout.readline().startswith(url)
+        assert server.stdout.readline().strip() == url + " Synthetic test fixtures"
         yield url
     finally:
         server.terminate()
@@ -35,6 +35,9 @@ def run(browser, url):
     page = browser.new_page(viewport={"width": 1280, "height": 900}, reduced_motion="no-preference")
     page.set_default_timeout(9000)
     page.on("pageerror", lambda error: errors.append(str(error)))
+    # During dictionary hydration the last pending step can finish before
+    # analysis begins. Only a non-null trace signals a completed search.
+    page.add_init_script("""addEventListener('lookuptrace',e=>{window.traceReady=!!e.detail;});""")
     flags = {"delay": False, "offline": False, "breakCore": False}
 
     materials=[]
@@ -80,13 +83,38 @@ def run(browser, url):
             assert time.monotonic() - start < 8, condition
             page.wait_for_timeout(35)
 
-    def check_slider():
-        wait_until("""()=>{
-          const a=document.querySelector('nav a[aria-current]').getBoundingClientRect();
-          const b=document.querySelector('.glass-slider').getBoundingClientRect();
-          return Math.abs(a.left-b.left)<1.1 && Math.abs(a.width-b.width)<1.1;
-        }""")
+    def check_method():
+        # A standalone link keeps the query intact, including any context.
+        before = list(tasks)
+        css("#methodLink").click()
+        expect(css("#methodPage")).to_be_visible()
+        expect(css("#lookupPage")).to_be_hidden()
+        expect(css("#methodLink")).to_be_hidden()
+        expect(css("#backToQuery")).to_be_visible()
+        expect(css(".method-examples strong")).to_have_text(["充电宝","看","红萝卜"])
+        expect(css(".method-process li")).to_have_count(4)
+        for topic in ["DeepSeek", "词网", "维基词典", "粤拼", "Tatoeba"]:
+            expect(css(".method-process")).to_contain_text(topic)
+        assert tasks == before
 
+    def check_proof(card):
+        proof = card.locator(".card-proof")
+        expect(proof.locator(":scope>summary")).to_have_text("依据")
+        assert proof.evaluate("""el=>{
+          const trigger=el.querySelector("summary"), rows=[...el.querySelectorAll(".proof-row")].filter(r=>r.offsetHeight);
+          const rect=trigger.getBoundingClientRect(), edge=el.getBoundingClientRect().right;
+          const labels=rows.map(r=>r.querySelector(".proof-label"));
+          const values=rows.map(r=>r.querySelector(".proof-body"));
+          const refs=Array.from(el.querySelectorAll(".sources a"), a=>a.href);
+          return rows.length>=3 && rect.width>=44 && Math.abs(edge-rect.right)<1 &&
+            parseFloat(getComputedStyle(trigger).fontSize)<parseFloat(getComputedStyle(values[0]).fontSize) &&
+            new Set(values.map(v=>v.getBoundingClientRect().left)).size===1 &&
+            new Set(labels.concat(values).map(v=>getComputedStyle(v).lineHeight)).size===1 &&
+            refs.length===new Set(refs).size && refs.length>0 && el.scrollWidth<=el.clientWidth;
+        }"""), proof.inner_text()
+        for text in ["词义", "粤拼", "来源"]:
+            expect(proof).to_contain_text(text)
+        assert "每个粤拼按钮" not in proof.inner_text()
     page.goto(url)
     expect(css("#previewNote")).to_be_visible()
     assert not tasks and not external
@@ -101,16 +129,13 @@ def run(browser, url):
     assert not tasks
     print("Home · no dictionary download on open, local audio advances and stops", flush=True)
 
-    check_slider()
-    css("#methodTab").click()
-    check_slider()
-    for route in ["dictionary","wordnet","regional","rank","pronounce","model","normalize"]:
-        css(f'[data-step="{route}"]').click()
-        expect(css("#"+route)).to_be_visible()
-        expect(css("#stepDetails section:visible")).to_have_count(1)
-    css("#lookupTab").click()
-    check_slider()
+    check_method()
+    expect(css("#methodTrace")).to_be_hidden()
+    css("#backToQuery").click()
+    expect(css("#homeEntry")).to_be_visible()
+    assert not tasks and not external
     def settled():
+        wait_until("window.traceReady")
         expect(css("#steps [data-state=pending]")).to_have_count(0, timeout=12000)
         expect(css("#progress")).to_be_empty()
         expect(css("#content .result-card:empty")).to_have_count(0)
@@ -123,14 +148,15 @@ def run(browser, url):
     assert deferred, "Local results cannot wait for the region table"
     blocks = sum(a.startswith("assets/parts/words-hk/") for a in assets)
     assert 0 < blocks < 6, blocks
+    # Before analysis only local dictionary evidence is available.
     expect(css(".card h3")).to_have_text(["尿袋","充電寶","奶媽"])
     expect(css(".card .meters")).to_have_count(3)
-    expect(css(".primary .meters")).to_contain_text("口语很常用")
-    expect(css(".primary .meters")).to_contain_text("书面较少用")
+    expect(css(".primary .meters")).to_contain_text("用法辨析中")
     expect(css(".card .card-notes").first).to_be_hidden()
     assert tasks == ["api/expand"]
     source=css(".primary .card-proof")
-    source.locator("summary").first.click()
+    source.locator("summary").first.press("Enter")
+    expect(source).to_have_attribute("open","")
     flags["delay"] = False
     for req in deferred:
         assert "充電寶" in unquote(req.request.url)
@@ -141,6 +167,10 @@ def run(browser, url):
     settled()
     expect(css("#steps")).to_contain_text("1 组地区对应")
     expect(source).to_have_attribute("open","")
+    check_proof(css(".primary"))
+    expect(css(".primary .meters")).to_contain_text("口语很常用")
+    expect(css(".primary .meters")).to_contain_text("书面较少用")
+    expect(source).to_contain_text("由 DeepSeek 根据当前用法估计")
     expect(source).to_contain_text("香港")
     expect(source).to_contain_text("普通话反查「移动电源」")
     expect(source).to_contain_text("粤语词头「尿袋」")
@@ -164,19 +194,37 @@ def run(browser, url):
     expect(css(".chat-assistant")).to_have_count(1)
     expect(css("#chatQuota")).to_contain_text("离线示例")
     source.locator("summary").first.click()
-    source.get_by_text("请 AI 对照翻译",exact=True).first.click()
-    expect(source).to_contain_text("AI 对照译文")
-    assert tasks == ["api/expand","api/analyze","api/chat","api/example"]
-    css("#methodTab").click()
+    assert tasks == ["api/expand","api/analyze","api/chat"]
+    check_method()
+    expect(css("#methodTraceTitle")).to_contain_text("3 种说法")
+    css("#methodTraceTitle").click()
+    expect(css(".method-result h3 span[lang=yue-Hant]")).to_have_text(["尿袋","充電寶","奶媽"])
+    for row in css(".method-result").all():
+        expect(row).to_contain_text("查找路径")
+        expect(row).to_contain_text("来源")
+        expect(row).to_contain_text("有义项记录")
+    assert "怎么说得更自然" not in css("#methodTraceBody").inner_text()
     page.go_back()
     expect(css(".chat-assistant")).to_have_count(1)
     expect(source).to_have_attribute("open","")
+    assert tasks == ["api/expand","api/analyze","api/chat"]
     css("#aiSummary").click()
     expect(css(".settings-panel")).to_be_visible()
     expect(css("#quotaLimit")).to_have_text("¥5.00")
     assert css("#quotaBalance").inner_text().startswith("¥4.")
     page.keyboard.press("Escape")
     expect(css(".settings-panel")).to_be_hidden()
+    # A corpus translation can be compared on demand. A model translation
+    # should not prompt to pay for the same translation again.
+    expect(source.get_by_text("请 AI 对照翻译",exact=True)).to_have_count(0)
+    lookup("红萝卜")
+    settled()
+    expect(css(".primary h3")).to_have_text("紅蘿蔔")
+    source.locator("summary").first.click()
+    source.get_by_text("请 AI 对照翻译",exact=True).first.click()
+    expect(source).to_contain_text("AI 对照译文")
+    expect(source).to_contain_text("白萝卜可能比胡萝卜贵")
+    assert tasks[-3:]==["api/expand","api/analyze","api/example"]
     lookup("看电影")
     settled()
     expect(css(".primary h3")).to_have_text("睇戲")
@@ -197,7 +245,26 @@ def run(browser, url):
     labels=["看电影","看书","看医生","看管东西","探望朋友"]
     expect(css("#contexts a")).to_have_text(labels)
     expect(css(".primary h3")).to_have_text("睇")
+    expect(css("#steps")).to_contain_text("已对照")
+    expect(css("#heading")).to_contain_text("6 个说法")
+    before = list(tasks)
+    check_method()
+    expect(css(".method-result")).to_have_count(6)
+    trace_words=css(".method-result h3 span[lang=yue-Hant]").all_text_contents()
+    assert set(trace_words)=={"睇","探","睇住","睇戲","睇書","睇醫生"}
+    for row in css(".method-result").all():
+        expect(row).to_contain_text("查找路径")
+        expect(row).to_contain_text("《粤典》")
+    for label in labels:
+        expect(css("#methodTraceBody")).to_contain_text(label)
+    css(".back-to-query").click()
+    assert tasks==before,(tasks,before)
+    css("#folded button").click()
+    settled()
+    expect(css(".card h3")).to_have_text(trace_words)
+    assert tasks==before,(tasks,before)
     for label,word in zip(labels,["睇戲","睇書","睇醫生","睇住","探"]):
+        n=len(tasks)
         css("#contexts").get_by_text(label,exact=True).click()
         expect(css("#contexts [aria-current]")).to_have_text(label)
         expect(css(".primary h3")).to_have_text(word)
@@ -206,6 +273,7 @@ def run(browser, url):
         expect(css(".primary .translation").first).to_be_visible()
         expect(css("#query")).to_have_value("看")
         assert "q=看&context="+label in unquote(page.url)
+        assert tasks[n:]==["api/analyze"], (label, tasks[n:])
         assert materials[-1]["query"]=="看" and materials[-1]["context"]==label
         if label=="看书":
             assert "宣讀" not in css("#content").inner_text()
@@ -215,9 +283,17 @@ def run(browser, url):
             expect(css(".chat-assistant")).to_have_count(1)
             assert materials[-1]["query"]=="看" and materials[-1]["context"]==label
     tot=len(tasks)
-    page.go_back()
-    expect(css(".primary h3")).to_have_text("睇住")
-    page.go_forward()
+    # These two phrases have no direct local match. Historical navigation
+    # must not silently start a new model request to reconstruct the analysis.
+    for navigate,previous in [(page.go_back,"看管东西"),(page.go_forward,"探望朋友")]:
+        navigate()
+        expect(css("#contexts [aria-current]")).to_have_text(previous)
+        settled()
+        expect(css("#content")).to_contain_text("没有找到")
+        expect(css("#enhance")).to_be_visible()
+        expect(css(".meters")).to_have_count(0)
+        assert len(tasks)==tot
+    css("#enhance").click()
     expect(css(".primary h3")).to_have_text("探")
     settled()
     assert len(tasks)==tot
@@ -261,21 +337,36 @@ def run(browser, url):
         css("#aiSummary").click()
         fits()
         page.keyboard.press("Escape")
-        css("#methodTab").click()
+        check_method()
         fits()
-        css("#lookupTab").click()
+        css("#backToQuery").click()
         lookup("充电宝")
+        settled()
         fits()
+        css(".primary .card-proof>summary").click()
+        check_proof(css(".primary"))
+        fits()
+        if not css("#searchInfo").is_visible():
+            css("#toggleTrace").click()
+        fits()
+        n=len(tasks)
+        css('#searchInfo a[href="#method"]').click()
+        expect(css("#methodPage")).to_be_visible()
+        css("#methodTraceTitle").click()
+        fits()
+        css("#backToQuery").click()
+        expect(css(".primary .card-proof")).to_have_attribute("open","")
+        assert n==len(tasks)
         css("#toggleTrace").click()
-        fits()
+        expect(css("#searchInfo")).to_be_hidden()
         css("#clearQuery").click()
         css("#toggleTheme").click()
         fits()
     page.emulate_media(reduced_motion="reduce")
-    css("#methodTab").click()
-    check_slider()
-    assert css(".glass-slider").evaluate("el => getComputedStyle(el).transitionDuration")=="0s"
-    print("Layout · 12 viewport widths, light/dark, reduced motion, aligned slider", flush=True)
+    check_method()
+    assert css("#methodLink").evaluate("el => parseFloat(getComputedStyle(el).transitionDuration)")==0
+    css("#backToQuery").click()
+    print("Layout · 12 viewport widths, light/dark, reduced motion, aligned evidence", flush=True)
     flags["breakCore"]=True
     page.goto(url+"?q=休息")
     expect(css("#progress")).to_contain_text("词库暂不可用")
@@ -345,7 +436,8 @@ def expansion_and_fallback(browser, url):
     expect(css("#aiNotice")).to_contain_text("预算不足")
     expect(css("#enhance")).to_be_hidden()
     expect(css(".card h3")).to_have_text(["尿袋","充電寶","奶媽"])
-    expect(css(".primary .meters")).to_contain_text("口语很常用")
+    expect(css(".card .meters")).to_have_text(["常用度资料不足"]*3)
+    expect(css("#contexts a")).to_have_count(0)
     css(".primary .play").first.click()
     expect(css(".primary .play").first).to_have_attribute("data-audio-method","hk-recordings")
     assert [t for t,_ in tasks[n:]]==["expand"]
@@ -359,8 +451,13 @@ def samples(browser,url):
     page.set_default_timeout(6500)
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(url) else r.abort())
     page.goto(url)
-    for term,example in [("睡觉","夜深了"),("看电影","电影院"),("休息","歇一会儿"),("充电宝","充电宝")]:
-        page.locator("#suggestions a",has_text=term).tap()
+    samples=["充电宝","看","红萝卜"]
+    expect(page.locator("#suggestions a")).to_have_text(samples)
+    for term,example in zip(samples,["充电宝","看球","紅蘿蔔"]):
+        page.locator("#methodLink").tap()
+        expect(page.locator(".method-examples strong")).to_have_text(samples)
+        page.locator(".method-examples a",has=page.get_by_text(term,exact=True)).tap()
+        expect(page.locator("#query")).to_have_value(term)
         expect(page.locator(".primary h3")).to_be_visible()
         expect(page.locator("#steps [data-state=pending]")).to_have_count(0)
         expect(page.locator("#steps")).to_contain_text("已对照")
@@ -368,6 +465,23 @@ def samples(browser,url):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert page.locator(".primary mark.short-term").evaluate_all(
             "marks=>marks.every(m=>m.getClientRects().length<=1)")
+        if term=="红萝卜":
+            words=page.locator(".card h3").all_text_contents()
+            assert set(words)=={"紅蘿蔔","甘筍","胡蘿蔔"}
+            page.locator("#methodLink").tap()
+            page.locator("#methodTraceTitle").tap()
+            expect(page.locator(".method-result h3 span[lang=yue-Hant]")).to_have_text(words)
+            expect(page.locator("#methodTraceBody")).to_contain_text("胡萝卜")
+            page.locator("#backToQuery").tap()
+        page.locator("#clearQuery").tap()
+        page.locator("#suggestions a",has_text=term).tap()
+        expect(page.locator("#query")).to_have_value(term)
+        expect(page.locator("#steps")).to_contain_text("已对照")
+    for term,example in [("睡觉","夜深了"),("看电影","电影院"),("休息","歇一会儿")]:
+        page.locator("#query").fill(term)
+        page.locator("#searchForm .submit").tap()
+        expect(page.locator("#steps")).to_contain_text("已对照")
+        expect(page.locator(".card .translation").filter(has_text=example).first).to_be_visible()
     expect(page.locator("#quotaLimit")).to_have_text("¥5.00")
     page.locator("#showCredits").tap()
     expect(page.locator("#credits")).to_be_visible()
@@ -433,6 +547,13 @@ def published(browser, url):
         if mode=="static":
             for ident in ["aiSettings","enhance","chat"]:
                 expect(page.locator("#"+ident)).to_be_hidden()
+            expect(page.locator(".meters").first).to_contain_text("常用度资料不足")
+            page.locator("#query").fill("看")
+            page.locator("#query").press("Enter")
+            expect(page.locator(".primary h3")).to_have_text("睇")
+            expect(page.locator("#steps [data-state=pending]")).to_have_count(0)
+            expect(page.locator("#contexts a")).to_have_count(0)
+            expect(page.locator(".meters .meter")).to_have_count(0)
             assert not tasks
         else:
             expect(page.locator("#quotaLimit")).to_have_text("¥5.00")
