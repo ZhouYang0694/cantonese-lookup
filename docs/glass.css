@@ -105,13 +105,13 @@ html[data-theme="dark"] {
   --nav-fill:rgba(255,255,255,.48); --nav-ink:#10171f; --selected:#132b431a;
   --rim:#192e421b; --nav-rim:#1a304318; --edge-light:#ffffff95;
   --nav-shadow:#1b34511a; --nav-contact:#1023370f;
-  --nav-high:#fffffff1; --nav-fade:#ffffff48; --nav-gloss:#ffffff47; --nav-spark:#ffffffd1;
+  --nav-high:#fffffff1; --nav-fade:#ffffff48; --nav-gloss:#ffffff00; --nav-spark:#ffffff00;
 }
 [data-theme="dark"] :is(.glass-header,.glass-surface,.glass-action) {
   --nav-fill:rgba(18,21,28,.58); --nav-ink:#fff; --selected:#eff7ff2a;
   --rim:#ffffff26; --nav-rim:#f4fcff26; --edge-light:#ffffff29;
   --nav-shadow:#0005; --nav-contact:#0002;
-  --nav-high:#ffffff65; --nav-fade:#ffffff13; --nav-gloss:#ffffff21; --nav-spark:#ffffff70;
+  --nav-high:#ffffff65; --nav-fade:#ffffff13; --nav-gloss:#ffffff00; --nav-spark:#ffffff00;
 }
 .glass-action,.glass-surface {--glass-shadow:0 0 0 .65px var(--nav-rim),0 4px 13px var(--nav-shadow),0 1px 2px var(--nav-contact)}
 
