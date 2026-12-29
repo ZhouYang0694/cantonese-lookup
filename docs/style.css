@@ -156,7 +156,7 @@ html:not([data-theme=dark]) .sun {opacity:0;transform:rotate(-60deg) scale(.5)}
 .suggestions>span:first-child {margin-right:4px}
 #suggestions a {
   padding-inline:12px;min-width:40px;text-align:center;white-space:nowrap;
-  font-weight:500;line-height:2;color:var(--ink);--nav-shadow:color-mix(in srgb,var(--ink) 4%,transparent)
+  font-weight:500;line-height:2;color:var(--ink);--nav-shadow:color-mix(in srgb,var(--ink) 0%,transparent)
 }
 #suggestions a:is(:hover,:focus-visible) {outline-color:currentColor;text-decoration:none;background-color:var(--selected)}
 .home-entry,.results,.followup,footer.shell {border-top:var(--border)}
